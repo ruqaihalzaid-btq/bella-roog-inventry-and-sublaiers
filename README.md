@@ -13,7 +13,30 @@ A Next.js app (static export). Switch between **Admin** and **User 1–3** at th
 - Input users record fabric used or received (English or Arabic) and see stock left.
 - The admin approves or rejects entries (approving updates stock), adds and edits fabrics,
   creates purchase orders and marks them received.
-- Data is kept in each browser only (localStorage); there is no shared database yet.
+- With the shared database connected, everyone signs in and sees the same live data.
+  Without it, the site is a demo and data stays in each browser.
+
+## Shared database and sign-in (Supabase)
+
+Without these settings the website runs as a demo (data stays in each browser).
+To connect it:
+
+1. Create a free project at https://supabase.com.
+2. In the project: **SQL Editor > New query**, paste all of `supabase/schema.sql`, press **Run**.
+3. **Authentication > URL Configuration**: set **Site URL** to
+   `https://ruqaihalzaid-btq.github.io/bella-roog-inventry-and-sublaiers/` and add it under **Redirect URLs**.
+4. **Settings > API**: copy the **Project URL** and the **anon public** key, then run:
+   ```bash
+   ~/.local/bin/gh variable set SUPABASE_URL --repo ruqaihalzaid-btq/bella-roog-inventry-and-sublaiers
+   ~/.local/bin/gh variable set SUPABASE_ANON_KEY --repo ruqaihalzaid-btq/bella-roog-inventry-and-sublaiers
+   ~/.local/bin/gh workflow run "Deploy website" --repo ruqaihalzaid-btq/bella-roog-inventry-and-sublaiers
+   ```
+5. Open the website and **create the first account: it becomes the admin**.
+   Everyone after that waits until the admin taps **Give input access** on the Team page.
+
+Who can do what is enforced by the database rules in `supabase/schema.sql`, not only by the screens.
+For local development put the same two values in `.env.local` as
+`NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
 
 ```bash
 npm install

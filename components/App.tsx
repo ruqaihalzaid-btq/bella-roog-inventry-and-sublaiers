@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { PEOPLE } from "@/lib/data";
 import { StoreProvider, useStore } from "@/lib/store";
 import { Icon, LOGO, Toast } from "./ui";
 import Inventory from "./Inventory";
@@ -9,6 +8,7 @@ import Suppliers from "./Suppliers";
 import Orders from "./Orders";
 import Team from "./Team";
 import Entry from "./Entry";
+import { Loading, Login, NewPassword, Waiting } from "./Login";
 
 const VIEWS = ["inventory", "suppliers", "orders", "team"] as const;
 type View = (typeof VIEWS)[number];
@@ -20,7 +20,7 @@ function readHash(): View {
 }
 
 function Shell() {
-  const { s, d } = useStore();
+  const { s, d, auth, error, clearError, loaded } = useStore();
   const [view, setView] = useState<View>("inventory");
   const [toast, setToast] = useState("");
   const notify = useCallback((m: string) => setToast(m), []);
@@ -37,23 +37,47 @@ function Shell() {
     window.scrollTo(0, 0);
   }, [view, s.userId]);
 
-  const me = PEOPLE.find((p) => p.id === s.userId) ?? PEOPLE[0];
+  if (auth.shared) {
+    if (!auth.ready) return <Loading />;
+    if (auth.recovering && auth.session) return <NewPassword />;
+    if (!auth.session) return <Login />;
+    if (!loaded) return <Loading />;
+  }
+
+  const me = s.people.find((p) => p.id === s.userId);
+  if (auth.shared && (!me || me.role === "pending")) {
+    return <Waiting name={me?.name ?? auth.session?.user.email ?? ""} />;
+  }
+  if (!me) return <Loading />;
+
   const isAdmin = me.role === "admin";
   const waiting = s.entries.filter((e) => e.status === "waiting").length;
   const openOrders = s.orders.filter((o) => o.status === "open").length;
+  const pendingPeople = s.people.filter((p) => p.role === "pending").length;
 
-  const who = (
+  const who = auth.shared ? (
+    <div className="me">
+      <span>
+        <b>{me.name}</b> · {isAdmin ? "Admin" : "Input only"}
+      </span>
+      <button className="btn ghost sm" onClick={auth.signOut}>
+        Sign out
+      </button>
+    </div>
+  ) : (
     <div className="who" role="group" aria-label="Signed in as">
-      <span>Signed in as</span>
+      <span>Demo · signed in as</span>
       <div className="whos">
-        {PEOPLE.map((p) => (
+        {s.people.map((p) => (
           <button key={p.id} type="button" aria-pressed={s.userId === p.id} onClick={() => d({ type: "setUser", userId: p.id })} title={p.name}>
-            {p.role === "admin" ? "Admin" : p.name.replace(/[\[\]]/g, "")}
+            {p.role === "admin" ? "Admin" : p.name.replace(/[[\]]/g, "")}
           </button>
         ))}
       </div>
     </div>
   );
+
+  const teamCount = waiting + pendingPeople;
 
   return (
     <div className="shell">
@@ -68,7 +92,7 @@ function Shell() {
               <a key={v} href={`#${v}`} aria-current={view === v ? "page" : undefined}>
                 <Icon name={v} />
                 {LABELS[v]}
-                {v === "team" && waiting > 0 && <span className="count" aria-label={`${waiting} entries to review`}>{waiting}</span>}
+                {v === "team" && teamCount > 0 && <span className="count" aria-label={`${teamCount} things to check`}>{teamCount}</span>}
                 {v === "orders" && openOrders > 0 && <span className="count" aria-label={`${openOrders} open orders`}>{openOrders}</span>}
               </a>
             ))}
@@ -95,7 +119,7 @@ function Shell() {
           <Team notify={notify} />
         )}
       </main>
-      {toast && <Toast msg={toast} onDone={clear} />}
+      {error ? <Toast msg={error} onDone={clearError} bad /> : toast && <Toast msg={toast} onDone={clear} />}
     </div>
   );
 }

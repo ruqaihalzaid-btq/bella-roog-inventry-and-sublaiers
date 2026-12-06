@@ -24,7 +24,7 @@ export type Supplier = {
   contact: string;
 };
 
-export type Role = "admin" | "input";
+export type Role = "admin" | "input" | "pending";
 export type Person = { id: string; name: string; nameAr: string; role: Role; contact: string };
 
 export type Entry = {

@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "site", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "4321", "--directory", "out"], "port": 4321 },
+    { "name": "site-shared", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "4322", "--directory", "out-shared"], "port": 4322 }
+  ]
+}

@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PEOPLE, PERMISSIONS, fmtQty, fmtWhen } from "@/lib/data";
+import { PERMISSIONS, fmtQty, fmtWhen } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { Icon, Swatch } from "./ui";
 
 export default function Team({ notify }: { notify: (m: string) => void }) {
-  const { s, d } = useStore();
+  const { s, d, auth } = useStore();
+  const [inviting, setInviting] = useState(false);
+  const [removing, setRemoving] = useState("");
   const [now, setNow] = useState(() => Date.now());
   const [sure, setSure] = useState(false);
   useEffect(() => {
@@ -14,7 +16,8 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
     return () => clearInterval(t);
   }, []);
 
-  const fromUsers = s.entries.filter((e) => e.by !== "admin");
+  const admins = new Set(s.people.filter((p) => p.role === "admin").map((p) => p.id));
+  const fromUsers = s.entries.filter((e) => !admins.has(e.by));
   const waiting = fromUsers.filter((e) => e.status === "waiting");
   const reviewed = fromUsers.filter((e) => e.status !== "waiting").slice(0, 6);
   const lastSeen = (id: string) => {
@@ -25,7 +28,7 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
   const EntryRow = ({ id }: { id: string }) => {
     const e = s.entries.find((x) => x.id === id)!;
     const f = s.fabrics.find((x) => x.id === e.fabricId);
-    const who = PEOPLE.find((p) => p.id === e.by);
+    const who = s.people.find((p) => p.id === e.by);
     return (
       <div className="list-row">
         <Swatch hex={f?.hex ?? "#ccc"} small />
@@ -63,7 +66,7 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
           <h1>Team &amp; access</h1>
           <div className="ar">الفريق والصلاحيات</div>
         </div>
-        <button className="btn" onClick={() => notify("Invites need a sign-in system. This demo has fixed seats.")}>
+        <button className="btn" onClick={() => (auth.shared ? setInviting(!inviting) : notify("In the demo the seats are fixed. Connect the shared database to invite people."))}>
           <Icon name="plus" size={18} /> Invite user
         </button>
       </header>
@@ -84,23 +87,68 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
         )}
       </section>
 
+      {inviting && (
+        <section className="panel" aria-label="Invite someone" style={{ padding: 18, display: "grid", gap: 10 }}>
+          <h2 className="sec">Invite someone</h2>
+          <p style={{ margin: 0 }}>
+            Send them this link. They tap <b>Create an account</b>, then they show up below as waiting, and you tap <b>Give input access</b>.
+          </p>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <code style={{ background: "var(--bg)", padding: "10px 12px", borderRadius: 12, flex: "1 1 240px" }}>{typeof window === "undefined" ? "" : window.location.href.split("#")[0]}</code>
+            <button
+              className="btn ghost sm"
+              onClick={() =>
+                navigator.clipboard
+                  .writeText(window.location.href.split("#")[0])
+                  .then(() => notify("Link copied"))
+                  .catch(() => notify("Copy the link above by hand"))
+              }
+            >
+              Copy link
+            </button>
+          </div>
+        </section>
+      )}
+
       <section className="people" aria-label="People">
-        {PEOPLE.map((p, i) => (
+        {s.people.map((p, i) => (
           <article key={p.id} className={p.role === "admin" ? "person admin" : "person"}>
             <div className="top">
-              <span className="av">{p.role === "admin" ? "A" : i}</span>
+              <span className="av">{p.role === "admin" ? "A" : auth.shared ? (p.name[0] ?? "?").toUpperCase() : i}</span>
               <div>
                 <b>{p.name}</b>
                 <div className="meta">{p.contact}</div>
               </div>
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-              <span className="pill">{p.role === "admin" ? "Admin" : "Input only"}</span>
-              <span className="meta">{p.role === "admin" ? "Owner" : lastSeen(p.id)}</span>
+              <span className={p.role === "pending" ? "pill low" : "pill"}>{p.role === "admin" ? "Admin" : p.role === "input" ? "Input only" : "Waiting for access"}</span>
+              <span className="meta">{p.role === "admin" ? "Owner" : p.role === "pending" ? "New sign-up" : lastSeen(p.id)}</span>
             </div>
             <div className="meta">
-              {p.role === "admin" ? "Full access: stock, costs, suppliers, orders and team." : "Records fabric used and received, and sees stock left."}
+              {p.role === "admin"
+                ? "Full access: stock, costs, suppliers, orders and team."
+                : p.role === "input"
+                  ? "Records fabric used and received, and sees stock left."
+                  : "Can't see or record anything until you give access."}
             </div>
+            {auth.shared && p.role === "pending" && (
+              <button className="btn sm" onClick={() => { d({ type: "setRole", id: p.id, role: "input" }); notify(`${p.name} can now record fabric`); }}>
+                Give input access
+              </button>
+            )}
+            {auth.shared && p.role === "input" && (
+              <button
+                className={removing === p.id ? "btn red sm" : "btn ghost sm"}
+                onClick={() => {
+                  if (removing !== p.id) return setRemoving(p.id);
+                  d({ type: "setRole", id: p.id, role: "pending" });
+                  setRemoving("");
+                  notify(`${p.name} no longer has access`);
+                }}
+              >
+                {removing === p.id ? "Tap again to remove access" : "Remove access"}
+              </button>
+            )}
           </article>
         ))}
       </section>
@@ -129,7 +177,7 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
         </table>
       </section>
 
-      <div>
+      {!auth.shared && <div>
         <button
           className={sure ? "btn red sm" : "btn ghost sm"}
           onClick={() => {
@@ -141,7 +189,7 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
         >
           {sure ? "Tap again to reset all stock and entries" : "Reset sample data"}
         </button>
-      </div>
+      </div>}
     </>
   );
 }

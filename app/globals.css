@@ -180,6 +180,18 @@ table.inv { width: 100%; border-collapse: collapse; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 12px 20px; border-radius: 999px; font-size: 14px; font-weight: 600; z-index: 50; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2); }
 .lang { display: flex; gap: 4px; }
 
+/* Sign in */
+.auth { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
+.auth-card { width: 100%; max-width: 420px; background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 28px 24px; display: flex; flex-direction: column; gap: 18px; }
+.auth-card .brand img { width: 120px; height: 120px; }
+.auth-h { font-family: var(--display); font-weight: 600; font-size: 36px; line-height: 1.05; }
+.auth-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.auth-links button { border: 0; background: none; padding: 8px 0; min-height: 44px; color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.note { font-size: 13.5px; color: var(--ink); background: var(--bg); border-radius: 12px; padding: 10px 12px; }
+.me { display: flex; align-items: center; gap: 10px; margin-left: auto; font-size: 14px; }
+.me b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
+.toast.bad { background: var(--accent); }
+
 /* Dialog */
 .scrim { position: fixed; inset: 0; background: rgba(10, 10, 10, 0.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 40; }
 .dialog { background: var(--card); border-radius: 22px; padding: 22px; width: 100%; max-width: 440px; max-height: 90vh; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
@@ -204,6 +216,8 @@ table.inv { width: 100%; border-collapse: collapse; }
   .mlogo { display: flex; }
   .who { margin-left: 0; width: 100%; justify-content: space-between; }
   .who > span { display: none; }
+  .me { width: 100%; justify-content: space-between; margin-left: 0; }
+  .auth-card .brand { display: flex; }
   .whos { width: 100%; }
   .whos button { flex: 1; padding: 0 6px; }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }

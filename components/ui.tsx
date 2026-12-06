@@ -56,13 +56,13 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   );
 }
 
-export function Toast({ msg, onDone }: { msg: string; onDone: () => void }) {
+export function Toast({ msg, onDone, bad }: { msg: string; onDone: () => void; bad?: boolean }) {
   useEffect(() => {
-    const t = setTimeout(onDone, 2600);
+    const t = setTimeout(onDone, bad ? 5000 : 2600);
     return () => clearTimeout(t);
-  }, [msg, onDone]);
+  }, [msg, onDone, bad]);
   return (
-    <div className="toast" role="status">
+    <div className={bad ? "toast bad" : "toast"} role={bad ? "alert" : "status"}>
       {msg}
     </div>
   );
