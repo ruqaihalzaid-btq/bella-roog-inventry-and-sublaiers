@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { FIELD_LABELS, PERMISSIONS, SUPPLIERS, fmtQty, fmtWhen, type FabricFields, type FabricRequest } from "@/lib/data";
 import { useStore } from "@/lib/store";
+import { remote } from "@/lib/remote";
 import { Dialog, Icon, Swatch } from "./ui";
 
 export default function Team({ notify }: { notify: (m: string) => void }) {
@@ -12,6 +13,25 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
   const [now, setNow] = useState(() => Date.now());
   const [sure, setSure] = useState(false);
   const [approving, setApproving] = useState<FabricRequest | null>(null);
+  const [pwFor, setPwFor] = useState("");
+  const [pw, setPw] = useState("");
+  const [pwErr, setPwErr] = useState("");
+  const [pwBusy, setPwBusy] = useState(false);
+  const savePassword = async (id: string, name: string) => {
+    if (pw.length < 8) return setPwErr("At least 8 characters");
+    setPwBusy(true);
+    try {
+      await remote.setPassword(id, pw);
+      setPwFor("");
+      setPw("");
+      setPwErr("");
+      notify(`New password saved for ${name}. Tell them in person or by phone.`);
+    } catch (e) {
+      setPwErr(e instanceof Error ? e.message : "Could not save the password");
+    } finally {
+      setPwBusy(false);
+    }
+  };
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 60000);
     return () => clearInterval(t);
@@ -171,7 +191,7 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
         <section className="panel" aria-label="Invite someone" style={{ padding: 18, display: "grid", gap: 10 }}>
           <h2 className="sec">Invite someone</h2>
           <p style={{ margin: 0 }}>
-            Send them this link. They tap <b>Create an account</b>, then they show up below as waiting, and you tap <b>Give input access</b>.
+            Send them this link. They tap <b>Create an account</b> and sign up with their mobile number, then they show up below as waiting, and you tap <b>Give input access</b>.
           </p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             <code style={{ background: "var(--bg)", padding: "10px 12px", borderRadius: 12, flex: "1 1 240px" }}>{typeof window === "undefined" ? "" : window.location.href.split("#")[0]}</code>
@@ -228,6 +248,27 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
               >
                 {removing === p.id ? "Tap again to remove access" : "Remove access"}
               </button>
+            )}
+            {auth.shared && p.role !== "admin" && pwFor !== p.id && (
+              <button className="btn ghost sm" onClick={() => { setPwFor(p.id); setPw(""); setPwErr(""); }}>
+                Set new password
+              </button>
+            )}
+            {auth.shared && pwFor === p.id && (
+              <form
+                style={{ display: "grid", gap: 8 }}
+                onSubmit={(e) => { e.preventDefault(); savePassword(p.id, p.name); }}
+              >
+                <label>
+                  <span className="label">New password for {p.name} (at least 8 characters)</span>
+                  <input className="fld" type="text" autoComplete="off" value={pw} onChange={(e) => setPw(e.target.value)} minLength={8} required />
+                </label>
+                {pwErr && <div className="err" role="alert">{pwErr}</div>}
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button className="btn sm" disabled={pwBusy}>{pwBusy ? "Saving…" : "Save password"}</button>
+                  <button type="button" className="btn ghost sm" onClick={() => setPwFor("")}>Cancel</button>
+                </div>
+              </form>
             )}
           </article>
         ))}

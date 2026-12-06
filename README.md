@@ -16,7 +16,9 @@ A Next.js app (static export). Switch between **Admin** and **User 1–3** at th
   new fabric the admin picks its supplier and reorder level. Rejected suggestions change nothing.
 - The admin approves or rejects entries (approving updates stock), adds and edits fabrics,
   creates purchase orders and marks them received.
-- With the shared database connected, everyone signs in and sees the same live data.
+- With the shared database connected, everyone signs in with their **mobile number and a password**
+  and sees the same live data. If someone forgets their password, the admin sets a new one on the
+  Team page (**Set new password**).
   Without it, the site is a demo and data stays in each browser.
 
 ## Shared database and sign-in (Supabase)
@@ -26,17 +28,29 @@ To connect it:
 
 1. Create a free project at https://supabase.com.
 2. In the project: **SQL Editor > New query**, paste all of `supabase/schema.sql`, press **Run**.
-3. **Authentication > URL Configuration**: set **Site URL** to
+3. **Authentication > Sign In / Providers > Email**: turn **off** “Confirm email”, then Save.
+   People sign in with a mobile number, so there is no email to confirm. (Text-message codes are not
+   needed and not used.)
+4. **Authentication > URL Configuration**: set **Site URL** to
    `https://ruqaihalzaid-btq.github.io/bella-roog-inventry-and-sublaiers/` and add it under **Redirect URLs**.
-4. **Settings > API**: copy the **Project URL** and the **anon public** key, then run:
+5. **Settings > API**: copy the **Project URL** and the **anon public** key, then run:
    ```bash
    ~/.local/bin/gh variable set SUPABASE_URL --repo ruqaihalzaid-btq/bella-roog-inventry-and-sublaiers
    ~/.local/bin/gh variable set SUPABASE_ANON_KEY --repo ruqaihalzaid-btq/bella-roog-inventry-and-sublaiers
    ~/.local/bin/gh workflow run "Deploy website" --repo ruqaihalzaid-btq/bella-roog-inventry-and-sublaiers
    ```
    If you already ran `schema.sql` before, run it again after updating: it is safe to rerun.
-5. Open the website and **create the first account: it becomes the admin**.
+6. Open the website and **create the first account with your mobile number: it becomes the admin**.
    Everyone after that waits until the admin taps **Give input access** on the Team page.
+
+**If the admin forgets their own password:** in Supabase open **SQL Editor > New query**, paste this
+with your new password and your number (country code, digits only), and press **Run**:
+
+```sql
+update auth.users
+set encrypted_password = extensions.crypt('your-new-password', extensions.gen_salt('bf'))
+where email = '96551234567@ruqaihalzaid-btq.github.io';
+```
 
 Who can do what is enforced by the database rules in `supabase/schema.sql`, not only by the screens.
 For local development put the same two values in `.env.local` as

@@ -4,10 +4,18 @@ import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useStore } from "@/lib/store";
 import { LOGO } from "./ui";
+import { normalPhone, phoneLogin } from "@/lib/phone";
 
 type Mode = "in" | "up" | "forgot";
 
-const here = () => window.location.href.split("#")[0];
+const nice = (m: string) =>
+  /invalid login credentials/i.test(m)
+    ? "Wrong mobile number or password."
+    : /already registered|already exists/i.test(m)
+      ? "This mobile number already has an account. Sign in instead."
+      : /email not confirmed/i.test(m)
+        ? "Sign-in is not finished being set up: in Supabase, turn off \u201cConfirm email\u201d."
+        : m;
 
 function Frame({ children }: { children: React.ReactNode }) {
   return (
@@ -26,7 +34,7 @@ function Frame({ children }: { children: React.ReactNode }) {
 export function Login() {
   const [mode, setMode] = useState<Mode>("in");
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -34,27 +42,25 @@ export function Login() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!supabase) return;
+    const digits = normalPhone(phone);
+    if (!digits) return setMsg({ ok: false, text: "Enter a mobile number, for example 5123 4567 or +965 5123 4567." });
     setBusy(true);
     setMsg(null);
     try {
       if (mode === "in") {
-        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        const { error } = await supabase.auth.signInWithPassword({ email: phoneLogin(digits), password });
         if (error) throw error;
-      } else if (mode === "up") {
+      } else {
         const { data, error } = await supabase.auth.signUp({
-          email: email.trim(),
+          email: phoneLogin(digits),
           password,
-          options: { data: { name: name.trim() }, emailRedirectTo: here() },
+          options: { data: { name: name.trim(), phone: digits } },
         });
         if (error) throw error;
-        if (!data.session) setMsg({ ok: true, text: "Account created. Check your email for the confirmation link, then sign in." });
-      } else {
-        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: here() });
-        if (error) throw error;
-        setMsg({ ok: true, text: "If that email has an account, a reset link is on its way." });
+        if (!data.session) throw new Error("email not confirmed");
       }
     } catch (err) {
-      setMsg({ ok: false, text: err instanceof Error ? err.message : "Something went wrong" });
+      setMsg({ ok: false, text: nice(err instanceof Error ? err.message : "Something went wrong") });
     } finally {
       setBusy(false);
     }
@@ -63,8 +69,9 @@ export function Login() {
   const titles: Record<Mode, [string, string]> = {
     in: ["Sign in", "تسجيل الدخول"],
     up: ["Create account", "إنشاء حساب"],
-    forgot: ["Reset password", "إعادة تعيين كلمة المرور"],
+    forgot: ["Forgot password", "نسيت كلمة المرور"],
   };
+  const go = (m: Mode) => { setMode(m); setMsg(null); };
 
   return (
     <Frame>
@@ -72,20 +79,35 @@ export function Login() {
         <h1 className="auth-h">{titles[mode][0]}</h1>
         <div className="ar">{titles[mode][1]}</div>
       </div>
-      <form onSubmit={submit} style={{ display: "grid", gap: 12 }}>
-        {mode === "up" && (
+      {mode === "forgot" ? (
+        <>
+          <p style={{ margin: 0 }}>Ask the admin to set a new password for you on the Team page. Then sign in with it.</p>
+          <p className="ar" dir="rtl" style={{ margin: 0 }}>اطلب من المسؤول تعيين كلمة مرور جديدة لك من صفحة الفريق، ثم سجّل الدخول بها.</p>
+        </>
+      ) : (
+        <form onSubmit={submit} style={{ display: "grid", gap: 12 }}>
+          {mode === "up" && (
+            <label>
+              <span className="label">Your name · الاسم</span>
+              <input className="fld" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required maxLength={60} />
+            </label>
+          )}
           <label>
-            <span className="label">Your name</span>
-            <input className="fld" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required maxLength={60} />
+            <span className="label">Mobile number · رقم الهاتف</span>
+            <input
+              className="fld"
+              type="tel"
+              inputMode="tel"
+              dir="ltr"
+              placeholder="5123 4567"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              autoComplete="tel"
+              required
+            />
           </label>
-        )}
-        <label>
-          <span className="label">Email</span>
-          <input className="fld" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
-        </label>
-        {mode !== "forgot" && (
           <label>
-            <span className="label">Password{mode === "up" ? " (at least 8 characters)" : ""}</span>
+            <span className="label">Password · كلمة المرور{mode === "up" ? " (at least 8 characters)" : ""}</span>
             <input
               className="fld"
               type="password"
@@ -96,52 +118,21 @@ export function Login() {
               required
             />
           </label>
-        )}
-        <button className="btn" style={{ minHeight: 50 }} disabled={busy}>
-          {busy ? "Please wait…" : mode === "in" ? "Sign in" : mode === "up" ? "Create account" : "Send reset link"}
-        </button>
-        {msg && (
-          <div className={msg.ok ? "note" : "err"} role={msg.ok ? "status" : "alert"}>
-            {msg.text}
-          </div>
-        )}
-      </form>
+          <button className="btn" style={{ minHeight: 50 }} disabled={busy}>
+            {busy ? "Please wait…" : mode === "in" ? "Sign in" : "Create account"}
+          </button>
+          {msg && (
+            <div className={msg.ok ? "note" : "err"} role={msg.ok ? "status" : "alert"}>
+              {msg.text}
+            </div>
+          )}
+        </form>
+      )}
       <div className="auth-links">
-        {mode !== "in" && <button type="button" onClick={() => { setMode("in"); setMsg(null); }}>Back to sign in</button>}
-        {mode === "in" && <button type="button" onClick={() => { setMode("up"); setMsg(null); }}>New here? Create an account</button>}
-        {mode === "in" && <button type="button" onClick={() => { setMode("forgot"); setMsg(null); }}>Forgot password?</button>}
+        {mode !== "in" && <button type="button" onClick={() => go("in")}>Back to sign in</button>}
+        {mode === "in" && <button type="button" onClick={() => go("up")}>New here? Create an account</button>}
+        {mode === "in" && <button type="button" onClick={() => go("forgot")}>Forgot password?</button>}
       </div>
-    </Frame>
-  );
-}
-
-export function NewPassword() {
-  const { auth } = useStore();
-  const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  return (
-    <Frame>
-      <h1 className="auth-h">Choose a new password</h1>
-      <form
-        style={{ display: "grid", gap: 12 }}
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (!supabase) return;
-          setBusy(true);
-          const { error } = await supabase.auth.updateUser({ password });
-          setBusy(false);
-          if (error) return setErr(error.message);
-          auth.doneRecovering();
-        }}
-      >
-        <label>
-          <span className="label">New password (at least 8 characters)</span>
-          <input className="fld" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" minLength={8} required />
-        </label>
-        <button className="btn" style={{ minHeight: 50 }} disabled={busy}>{busy ? "Saving…" : "Save password"}</button>
-        {err && <div className="err" role="alert">{err}</div>}
-      </form>
     </Frame>
   );
 }
@@ -154,7 +145,7 @@ export function Waiting({ name }: { name: string }) {
       <p style={{ margin: 0, color: "var(--muted)" }}>
         Your account is ready. The admin needs to give you access before you can record fabric. This page updates by itself once they do.
       </p>
-      <p className="ar" style={{ margin: 0 }}>حسابك جاهز. بانتظار موافقة المسؤول.</p>
+      <p className="ar" dir="rtl" style={{ margin: 0 }}>حسابك جاهز. بانتظار موافقة المسؤول.</p>
       <button className="btn ghost" onClick={auth.signOut}>Sign out</button>
     </Frame>
   );

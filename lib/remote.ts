@@ -1,4 +1,5 @@
 import type { Entry, Fabric, FabricFields, FabricRequest, FabricType, Order, Person } from "./data";
+import { phoneFromLogin, showPhone } from "./phone";
 import { supabase } from "./supabase";
 
 type Row = Record<string, unknown>;
@@ -39,7 +40,7 @@ const toOrder = (r: Row): Order => ({
 });
 const toPerson = (r: Row): Person => ({
   id: String(r.id), name: String(r.name || r.email || "Unnamed"), nameAr: String(r.name || r.email || ""),
-  role: r.role as Person["role"], contact: String(r.email ?? ""),
+  role: r.role as Person["role"], contact: showPhone(String(r.phone ?? "")) || showPhone(phoneFromLogin(String(r.email ?? ""))) || String(r.email ?? ""),
 });
 
 function db() {
@@ -90,5 +91,6 @@ export const remote = {
     check(await db().from("fabric_requests").insert({ kind, fabric_id: fabricId, data: toDbData(data) })),
   reviewRequest: async (id: string, ok: boolean, supplierId?: string, reorder?: number) =>
     check(await db().rpc("review_request", { request_id: id, ok, supplier: supplierId ?? null, reorder_level: reorder ?? null })),
+  setPassword: async (id: string, password: string) => check(await db().rpc("set_password", { person: id, new_password: password })),
   setRole: async (id: string, role: Person["role"]) => check(await db().from("profiles").update({ role }).eq("id", id)),
 };

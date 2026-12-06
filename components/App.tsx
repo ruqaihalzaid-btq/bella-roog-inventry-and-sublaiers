@@ -8,7 +8,7 @@ import Suppliers from "./Suppliers";
 import Orders from "./Orders";
 import Team from "./Team";
 import Entry from "./Entry";
-import { Loading, Login, NewPassword, Waiting } from "./Login";
+import { Loading, Login, Waiting } from "./Login";
 
 const VIEWS = ["inventory", "suppliers", "orders", "team"] as const;
 type View = (typeof VIEWS)[number];
@@ -39,14 +39,13 @@ function Shell() {
 
   if (auth.shared) {
     if (!auth.ready) return <Loading />;
-    if (auth.recovering && auth.session) return <NewPassword />;
     if (!auth.session) return <Login />;
     if (!loaded) return <Loading />;
   }
 
   const me = s.people.find((p) => p.id === s.userId);
   if (auth.shared && (!me || me.role === "pending")) {
-    return <Waiting name={me?.name ?? auth.session?.user.email ?? ""} />;
+    return <Waiting name={me?.name ?? ""} />;
   }
   if (!me) return <Loading />;
 

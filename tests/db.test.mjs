@@ -5,8 +5,9 @@ import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
+import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 
-const db = new PGlite();
+const db = new PGlite({ extensions: { pgcrypto } });
 const ids = {
   admin: "00000000-0000-0000-0000-0000000000a1",
   u1: "00000000-0000-0000-0000-000000000001",
@@ -41,7 +42,9 @@ before(async () => {
     create role anon nologin;
     create role authenticated nologin;
     create schema auth;
-    create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}'::jsonb);
+    create schema extensions;
+    create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}'::jsonb,
+      encrypted_password text, updated_at timestamptz);
     create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant usage on schema auth to anon, authenticated;
@@ -55,8 +58,10 @@ before(async () => {
   // Running it twice must be safe.
   await db.exec(readFileSync(new URL("../supabase/schema.sql", import.meta.url), "utf8"));
   // Sign-ups: the first becomes admin, the rest wait.
-  for (const [k, name] of [["admin", "Owner"], ["u1", "User 1"], ["u2", "User 2"], ["u3", "User 3"], ["stranger", "Someone"]]) {
-    await db.query("insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)", [ids[k], `${k}@example.com`, { name }]);
+  // Sign-ups use a mobile number; the app turns it into a login ID.
+  const people = [["admin", "Owner", "96550000000"], ["u1", "User 1", "96551111111"], ["u2", "User 2", "96552222222"], ["u3", "User 3", "96553333333"], ["stranger", "Someone", "96559999999"]];
+  for (const [k, name, phone] of people) {
+    await db.query("insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)", [ids[k], `${phone}@ruqaihalzaid-btq.github.io`, { name, phone }]);
   }
 });
 
@@ -66,6 +71,17 @@ test("first sign-up is admin, later sign-ups wait for access", async () => {
   assert.equal(role[ids.admin], "admin");
   for (const k of ["u1", "u2", "u3", "stranger"]) assert.equal(role[ids[k]], "pending");
   assert.equal(p.find((r) => r.id === ids.u1).name, "User 1");
+});
+
+test("each person's mobile number is saved with their profile", async () => {
+  const [u1] = await rows(null, "select phone from profiles where id = $1", [ids.u1]);
+  assert.equal(u1.phone, "96551111111");
+  await db.query("insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)", [
+    "00000000-0000-0000-0000-0000000000b1", "x@ruqaihalzaid-btq.github.io", { name: "  ", phone: "+965 5 abc 1" },
+  ]);
+  const [odd] = await rows(null, "select name, phone, role from profiles where id = $1", ["00000000-0000-0000-0000-0000000000b1"]);
+  assert.deepEqual(odd, { name: "x", phone: "96551", role: "pending" }, "phone keeps digits only; blank name falls back");
+  await db.query("delete from auth.users where id = $1", ["00000000-0000-0000-0000-0000000000b1"]);
 });
 
 test("only the admin can give access; users cannot promote themselves", async () => {
@@ -203,4 +219,18 @@ test("turning off someone's access takes effect straight away", async () => {
   await as("admin", "update profiles set role = 'pending' where id = $1", [ids.u3]);
   assert.equal((await rows("u3", "select * from fabrics")).length, 0);
   await fails("u3", "insert into fabric_requests (kind, data) values ('add', '{\"name\":\"A\",\"colour\":\"B\"}')", [], /row-level security/);
+});
+
+test("only the admin can set a new password for someone", async () => {
+  const pass = async (who, pw) =>
+    (await rows(null, "select encrypted_password = extensions.crypt($2, encrypted_password) as ok from auth.users where id = $1", [ids[who], pw]))[0].ok;
+  await as("admin", "select set_password($1, $2)", [ids.u2, "new-pass-123"]);
+  assert.equal(await pass("u2", "new-pass-123"), true, "the new password works");
+  assert.equal(await pass("u2", "wrong-pass-1"), false, "other passwords do not");
+  assert.match((await rows(null, "select encrypted_password from auth.users where id = $1", [ids.u2]))[0].encrypted_password, /^\$2[ab]\$/, "stored scrambled (bcrypt), never as text");
+  await fails("admin", "select set_password($1, 'short')", [ids.u2], /at least 8/);
+  await fails("u1", "select set_password($1, 'hacked-123')", [ids.u2], /Only the admin/);
+  await fails("u1", "select set_password($1, 'hacked-123')", [ids.admin], /Only the admin/);
+  await fails("anon", "select set_password($1, 'hacked-123')", [ids.u2], /permission denied/);
+  assert.equal(await pass("u2", "new-pass-123"), true, "unchanged after refused attempts");
 });

@@ -154,9 +154,7 @@ type Auth = {
   shared: boolean;
   ready: boolean;
   session: Session | null;
-  recovering: boolean;
   signOut: () => Promise<void>;
-  doneRecovering: () => void;
 };
 
 type Ctx = { s: State; d: (a: Action) => void; auth: Auth; error: string; clearError: () => void; loaded: boolean };
@@ -169,7 +167,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(!isShared);
   const [loaded, setLoaded] = useState(!isShared);
-  const [recovering, setRecovering] = useState(false);
   const [error, setError] = useState("");
   const localLoaded = useRef(false);
   const userId = session?.user.id ?? "";
@@ -203,8 +200,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setSession(data.session);
       setReady(true);
     });
-    const { data } = supabase.auth.onAuthStateChange((event, next) => {
-      if (event === "PASSWORD_RECOVERY") setRecovering(true);
+    const { data } = supabase.auth.onAuthStateChange((_event, next) => {
       setSession(next);
     });
     return () => data.subscription.unsubscribe();
@@ -272,11 +268,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     shared: isShared,
     ready,
     session,
-    recovering,
     signOut: async () => {
       await supabase?.auth.signOut();
     },
-    doneRecovering: () => setRecovering(false),
   };
 
   return (

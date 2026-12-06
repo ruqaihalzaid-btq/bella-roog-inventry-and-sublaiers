@@ -1,6 +1,8 @@
 -- Bella Roog inventory: shared database, sign-in roles and access rules.
 -- Paste this whole file into Supabase > SQL Editor > New query, then press Run.
--- Safe to run once on a new project.
+-- Safe to run again after an update.
+
+create extension if not exists pgcrypto with schema extensions;
 
 -- People -------------------------------------------------------------------
 create table if not exists public.profiles (
@@ -10,6 +12,7 @@ create table if not exists public.profiles (
   role text not null default 'pending' check (role in ('admin', 'input', 'pending')),
   created_at timestamptz not null default now()
 );
+alter table public.profiles add column if not exists phone text not null default '';
 
 -- Fabrics, entries, orders ------------------------------------------------------
 create table if not exists public.fabrics (
@@ -74,11 +77,12 @@ $$;
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  insert into profiles (id, name, email, role)
+  insert into profiles (id, name, email, phone, role)
   values (
     new.id,
-    coalesce(nullif(new.raw_user_meta_data ->> 'name', ''), split_part(new.email, '@', 1)),
+    left(coalesce(nullif(trim(new.raw_user_meta_data ->> 'name'), ''), split_part(new.email, '@', 1)), 60),
     new.email,
+    left(regexp_replace(coalesce(new.raw_user_meta_data ->> 'phone', ''), '[^0-9]', '', 'g'), 15),
     case when exists (select 1 from profiles where role = 'admin') then 'pending' else 'admin' end
   );
   return new;
@@ -237,14 +241,30 @@ end;
 $$;
 
 -- Only signed-in people may call these (each one also checks for the admin).
+-- The admin sets a new password for someone who forgot theirs
+-- (there is no email to send a reset link to: people sign in with a mobile number).
+create or replace function public.set_password(person uuid, new_password text) returns void
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if not public.is_admin() then raise exception 'Only the admin can set passwords'; end if;
+  if length(coalesce(new_password, '')) < 8 then raise exception 'The password needs at least 8 characters'; end if;
+  if not exists (select 1 from profiles where id = person) then raise exception 'That person was not found'; end if;
+  update auth.users
+    set encrypted_password = extensions.crypt(new_password, extensions.gen_salt('bf')), updated_at = now()
+    where id = person;
+end;
+$$;
+
 revoke execute on function public.review_request(uuid, boolean, text, numeric) from public, anon;
 revoke execute on function public.review_entry(uuid, boolean) from public, anon;
 revoke execute on function public.admin_entry(text, uuid, numeric) from public, anon;
 revoke execute on function public.receive_order(uuid) from public, anon;
+revoke execute on function public.set_password(uuid, text) from public, anon;
 grant execute on function public.review_request(uuid, boolean, text, numeric) to authenticated;
 grant execute on function public.review_entry(uuid, boolean) to authenticated;
 grant execute on function public.admin_entry(text, uuid, numeric) to authenticated;
 grant execute on function public.receive_order(uuid) to authenticated;
+grant execute on function public.set_password(uuid, text) to authenticated;
 
 -- Live updates so every phone sees changes straight away -----------------------------------
 do $$

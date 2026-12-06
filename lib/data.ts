@@ -147,6 +147,7 @@ export const PERMISSIONS: [string, boolean, boolean][] = [
   ["Approve or reject entries", true, false],
   ["Manage suppliers and orders", true, false],
   ["Invite or remove users", true, false],
+  ["Set a new password for someone", true, false],
 ];
 
 export type Status = "ok" | "low" | "out" | "order";
