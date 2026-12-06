@@ -280,3 +280,28 @@ table.inv { width: 100%; border-collapse: collapse; }
   .branches { width: 100%; }
   .branches button { flex: 1; padding: 0 8px; }
 }
+
+/* Barcodes */
+.code { display: inline-flex; align-items: center; gap: 4px; font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; color: var(--muted); letter-spacing: .3px; }
+.barcode { display: block; max-width: 100%; height: auto; }
+.barcode-box { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.barcode-box .barcode { height: 70px; width: auto; }
+.scan { display: flex; align-items: flex-end; gap: 8px; }
+.scan .btn { min-height: 48px; padding: 0 14px; }
+.scan-video { width: 100%; max-height: 50vh; border-radius: 16px; background: #000; object-fit: cover; }
+.labels { display: none; }
+@media print {
+  @page { margin: 10mm; }
+  body.printing * { visibility: hidden; }
+  body.printing .labels, body.printing .labels * { visibility: visible; }
+  body.printing .labels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; position: absolute; inset: 0 auto auto 0; width: 100%; }
+  .label-card { break-inside: avoid; border: 0.3mm dashed #999; border-radius: 2mm; padding: 3mm; display: grid; gap: 1.5mm; color: #000; background: #fff; font-family: var(--ui); }
+  .label-card .barcode { width: 100%; height: auto; }
+  .label-top { display: grid; font-size: 9pt; line-height: 1.2; }
+  .label-top span { font-family: var(--ar); font-size: 8pt; direction: rtl; text-align: right; }
+  .label-bottom { display: flex; justify-content: space-between; font-size: 8pt; }
+}
+@media (min-width: 900px) {
+  .inv th, .inv td { padding-left: 12px; padding-right: 12px; }
+  .inv td[data-l="Price"] { min-width: 150px; }
+}

@@ -7,12 +7,15 @@ import {
 } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { Icon, Price, Swatch } from "./ui";
+import { ScanField } from "./Barcode";
 
 const TYPE_AR: Record<FabricType, string> = { Velvet: "مخمل", Silk: "حرير", Chiffon: "شيفون", Linen: "كتان", Lining: "بطانة", Thread: "خيوط" };
 
 const T = {
   en: {
     hello: "Hello,", badge: "Input only", title: "New entry", sub: "إدخال جديد",
+    scan: "Scan or type barcode", scanEg: "13-digit number", camera: "Scan with camera",
+    scanFound: (n: string) => `Found: ${n}`, scanNone: (c: string) => `No fabric with barcode ${c} in your branch`,
     tabRecord: "Fabric", tabSale: "Sale", tabAdd: "New fabric", tabEdit: "Edit fabric",
     branch: (n: string) => `${n} branch`, perUnit: (u: string) => `per ${u}`,
     saleAmount: (c: string) => `Sale amount (${c})`, saleNote: "Note (optional)", saleNoteEg: "Invoice number or customer",
@@ -46,6 +49,8 @@ const T = {
   },
   ar: {
     hello: "مرحباً،", badge: "إدخال فقط", title: "إدخال جديد", sub: "New entry",
+    scan: "امسحي أو اكتبي الباركود", scanEg: "رقم من 13 خانة", camera: "المسح بالكاميرا",
+    scanFound: (n: string) => `تم العثور على: ${n}`, scanNone: (c: string) => `لا يوجد قماش بالباركود ${c} في فرعك`,
     tabRecord: "قماش", tabSale: "بيع", tabAdd: "قماش جديد", tabEdit: "تعديل قماش",
     branch: (n: string) => `فرع ${n}`, perUnit: (u: string) => `لكل ${u}`,
     saleAmount: (c: string) => `مبلغ البيع (${c})`, saleNote: "ملاحظة (اختياري)", saleNoteEg: "رقم الفاتورة أو اسم الزبونة",
@@ -202,7 +207,22 @@ function FabricPicks({ t, unit, label, value, onPick }: {
   t: Tx; unit: (u: "m" | "spools") => string; label: (x: Fabric) => { a: string; b: string }; value: string; onPick: (id: string) => void;
 }) {
   const { s } = useStore();
+  const [scanMsg, setScanMsg] = useState<{ ok: boolean; text: string } | null>(null);
   return (
+    <div style={{ display: "grid", gap: 10 }}>
+    <ScanField
+      label={t.scan}
+      placeholder={t.scanEg}
+      cameraLabel={t.camera}
+      onCode={(code) => {
+        const hit = s.fabrics.find((x) => x.barcode === code);
+        if (hit) {
+          onPick(hit.id);
+          setScanMsg({ ok: true, text: t.scanFound(`${label(hit).a} · ${label(hit).b}`) });
+        } else setScanMsg({ ok: false, text: t.scanNone(code) });
+      }}
+    />
+    {scanMsg && <div className={scanMsg.ok ? "note" : "err"} role={scanMsg.ok ? "status" : "alert"}>{scanMsg.text}</div>}
     <div className="picks">
       {s.fabrics.map((x) => {
         const low = x.qty < x.reorder;
@@ -223,6 +243,7 @@ function FabricPicks({ t, unit, label, value, onPick }: {
           </button>
         );
       })}
+    </div>
     </div>
   );
 }

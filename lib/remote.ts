@@ -8,7 +8,7 @@ const time = (v: unknown) => new Date(String(v)).getTime();
 
 const branchOf = (v: unknown): Branch => (v === "bh" ? "bh" : "kw");
 const toFabric = (r: Row, costs: Map<string, number>): Fabric => ({
-  id: String(r.id), branch: branchOf(r.branch), price: num(r.price), cost: costs.get(String(r.id)) ?? 0, name: String(r.name), colour: String(r.colour), nameAr: String(r.name_ar ?? ""), colourAr: String(r.colour_ar ?? ""),
+  id: String(r.id), branch: branchOf(r.branch), barcode: String(r.barcode ?? ""), price: num(r.price), cost: costs.get(String(r.id)) ?? 0, name: String(r.name), colour: String(r.colour), nameAr: String(r.name_ar ?? ""), colourAr: String(r.colour_ar ?? ""),
   type: r.type as FabricType, hex: String(r.hex), qty: num(r.qty), reorder: num(r.reorder), unit: r.unit === "spools" ? "spools" : "m",
   supplierId: String(r.supplier_id),
 });
@@ -88,7 +88,8 @@ export const remote = {
   adminEntry: async (kind: Entry["kind"], fabricId: string, qty: number) =>
     check(await db().rpc("admin_entry", { entry_kind: kind, fabric: fabricId, amount: qty })),
   review: async (id: string, ok: boolean) => check(await db().rpc("review_entry", { entry_id: id, ok })),
-  addFabric: async (f: Omit<Fabric, "id">) => {
+  // The database issues the barcode.
+  addFabric: async (f: Omit<Fabric, "id" | "barcode">) => {
     const row = check(
       await db().from("fabrics").insert({
         branch: f.branch, name: f.name, colour: f.colour, name_ar: f.nameAr, colour_ar: f.colourAr, type: f.type, hex: f.hex,

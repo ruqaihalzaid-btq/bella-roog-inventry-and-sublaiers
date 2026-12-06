@@ -36,6 +36,47 @@ alter table public.fabrics add column if not exists branch text not null default
 -- Sale price per metre (or spool), in the branch's currency. Staff in that branch can see it.
 alter table public.fabrics add column if not exists price numeric(12, 3) not null default 0 check (price >= 0);
 
+-- Barcode (EAN-13) for every fabric, issued by the database and never changed.
+-- 2 = in-store number, then branch (1 Kuwait, 2 Bahrain), a 10-digit running number and a check digit.
+alter table public.fabrics add column if not exists barcode text;
+create sequence if not exists public.fabric_barcode_seq;
+
+create or replace function public.ean13(body text) returns text
+language plpgsql immutable set search_path = public as $$
+declare s int := 0;
+begin
+  for i in 1..12 loop
+    s := s + substr(body, i, 1)::int * case when i % 2 = 0 then 3 else 1 end;
+  end loop;
+  return body || ((10 - s % 10) % 10)::text;
+end;
+$$;
+
+create or replace function public.fabric_barcode() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'UPDATE' then
+    new.barcode := old.barcode; -- barcodes never change
+  elsif new.barcode is null or new.barcode !~ '^2[12][0-9]{11}$' or public.ean13(left(new.barcode, 12)) <> new.barcode then
+    new.barcode := public.ean13('2' || case when new.branch = 'bh' then '2' else '1' end
+      || lpad(nextval('public.fabric_barcode_seq')::text, 10, '0'));
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists fabric_barcode on public.fabrics;
+create trigger fabric_barcode before insert or update on public.fabrics
+  for each row execute function public.fabric_barcode();
+
+-- Give fabrics that were added before barcodes existed one each.
+alter table public.fabrics disable trigger fabric_barcode;
+update public.fabrics
+  set barcode = public.ean13('2' || case when branch = 'bh' then '2' else '1' end
+    || lpad(nextval('public.fabric_barcode_seq')::text, 10, '0'))
+  where barcode is null;
+alter table public.fabrics enable trigger fabric_barcode;
+create unique index if not exists fabrics_barcode_key on public.fabrics (barcode);
+
 -- Supplier price per metre (or spool), in the branch's currency. Only the admin can see it.
 create table if not exists public.fabric_costs (
   fabric_id uuid primary key references public.fabrics on delete cascade,

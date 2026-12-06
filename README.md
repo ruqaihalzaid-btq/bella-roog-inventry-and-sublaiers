@@ -17,6 +17,10 @@ A Next.js app (static export). Switch between **Admin** and **User 1–3** at th
   **Sales** page shows today, this month and last month for each branch, never added together.
 - **Prices** per metre or spool, with a price-tag icon: **sale price** (staff in that branch see it)
   and **supplier price** (admin only; kept in its own table that staff cannot read).
+- **Barcodes:** every fabric gets its own EAN-13 barcode when it is added (issued by the database,
+  never changed; numbers start with 21 for Kuwait and 22 for Bahrain). The admin prints labels from
+  Inventory (all, filtered, or one fabric). Scan with a USB/Bluetooth scanner or type the number into
+  the search box, or on staff phones use the scan field (and the camera button where the phone supports it).
 - Input users record fabric used or received (English or Arabic) and see stock left.
 - Input users can also **suggest a new fabric** or **a change to a fabric** (name, colour, type,
   swatch, stock). Nothing changes until the admin approves it on the Team page; when approving a

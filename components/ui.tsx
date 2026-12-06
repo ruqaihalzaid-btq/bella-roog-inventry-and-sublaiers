@@ -17,6 +17,9 @@ const paths: Record<string, ReactNode> = {
   tag: (<><path d="M3 12.5V4h8.5L21 13.5 13.5 21 3 12.5z" /><circle cx="7.6" cy="8" r="1.4" /></>),
   sales: (<><ellipse cx="12" cy="6" rx="7" ry="2.8" /><path d="M5 6v6c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6" /><path d="M5 12v6c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-6" /></>),
   trash: (<><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></>),
+  barcode: (<><path d="M4 5v14M7 5v14M10 5v14M14 5v14M16 5v14M20 5v14" /></>),
+  camera: (<><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></>),
+  print: (<><path d="M7 9V4h10v5" /><path d="M7 17H4v-8h16v8h-3" /><path d="M7 14h10v6H7z" /></>),
   phone: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z" />,
 };
 

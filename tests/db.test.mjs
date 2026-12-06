@@ -314,3 +314,43 @@ test("supplier prices are admin only; sale prices are seen by that branch", asyn
   assert.equal((await rows(null, "select cost::text from fabric_costs where fabric_id = $1", [ruby.id]))[0].cost, "7.250");
   await fails("admin", "update fabrics set price = -1 where id = $1", [ruby.id], /check constraint/);
 });
+
+test("every fabric gets its own valid barcode, and it never changes", async () => {
+  const ean = (c) => {
+    let s = 0;
+    for (let i = 0; i < 12; i++) s += Number(c[i]) * (i % 2 ? 3 : 1);
+    return /^\d{13}$/.test(c) && (10 - (s % 10)) % 10 === Number(c[12]);
+  };
+  const all = await rows(null, "select barcode, branch from fabrics");
+  assert.ok(all.length > 8);
+  for (const f of all) {
+    assert.ok(ean(f.barcode), `valid EAN-13: ${f.barcode}`);
+    assert.equal(f.barcode.slice(0, 2), f.branch === "bh" ? "22" : "21", "starts with 2 + branch");
+  }
+  assert.equal(new Set(all.map((f) => f.barcode)).size, all.length, "all different");
+
+  // New fabrics get one, whatever is sent; a valid one can't be faked onto another fabric.
+  const taken = all[0].barcode;
+  await as("admin", "insert into fabrics (branch, name, colour, type, barcode) values ('kw', 'Crepe', 'Sand', 'Silk', 'hello')");
+  await fails("admin", "insert into fabrics (branch, name, colour, type, barcode) values ('kw', 'Crepe', 'Ash', 'Silk', $1)", [taken], /duplicate key|unique/);
+  const sand = await fabric("Sand");
+  assert.ok(ean(sand.barcode) && sand.barcode !== "hello");
+
+  // Approved suggestions get one too.
+  await as("u1", "insert into fabric_requests (kind, data) values ('add', $1)", [{ name: "Organza", colour: "Ivory mist", type: "Silk" }]);
+  const [r] = await rows("admin", "select id from fabric_requests where data ->> 'colour' = 'Ivory mist'");
+  await as("admin", "select review_request($1, true)", [r.id]);
+  assert.ok(ean((await fabric("Ivory mist")).barcode));
+
+  // Nobody can change a barcode, not even the admin.
+  await as("admin", "update fabrics set barcode = '2100000009999', qty = 5 where id = $1", [sand.id]);
+  const after = await fabric("Sand");
+  assert.equal(after.barcode, sand.barcode);
+  assert.equal(Number(after.qty), 5, "the rest of the update still applies");
+
+  // Staff can look a fabric up by barcode in their own branch only.
+  const kwCode = (await fabric("Ruby")).barcode;
+  const bhCode = (await fabric("Bahrain Pearl")).barcode;
+  assert.equal((await rows("u1", "select colour from fabrics where barcode = $1", [kwCode]))[0].colour, "Ruby");
+  assert.equal((await rows("u1", "select * from fabrics where barcode = $1", [bhCode])).length, 0);
+});

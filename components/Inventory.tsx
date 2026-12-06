@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { BRANCHES, FABRIC_TYPES, SUPPLIERS, checkMoney, fmtMoney, fmtQty, statusOf, type Branch, type Fabric, type FabricType } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { Dialog, Icon, Price, StatusPill, Swatch } from "./ui";
+import { Barcode, PrintLabels } from "./Barcode";
+import { cleanCode } from "@/lib/barcode";
 
 /** Sale price and supplier price fields, in the branch's currency. */
 function PriceFields({ branch, price, cost, setPrice, setCost }: {
@@ -30,6 +32,7 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
   const [types, setTypes] = useState<FabricType[]>([]);
   const [q, setQ] = useState("");
   const [dlg, setDlg] = useState<"add" | "record" | Fabric | null>(null);
+  const [printing, setPrinting] = useState<Fabric[] | null>(null);
 
   const supplierName = (id: string) => SUPPLIERS.find((x) => x.id === id)?.name ?? "";
   const rows = useMemo(() => {
@@ -37,7 +40,9 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
     return s.fabrics.filter(
       (f) =>
         (types.length === 0 || types.includes(f.type)) &&
-        (!term || `${f.name} ${f.colour} ${f.nameAr} ${f.colourAr} ${supplierName(f.supplierId)}`.toLowerCase().includes(term)),
+        (!term ||
+          `${f.name} ${f.colour} ${f.nameAr} ${f.colourAr} ${supplierName(f.supplierId)}`.toLowerCase().includes(term) ||
+          (cleanCode(term).length >= 4 && f.barcode.includes(cleanCode(term)))),
     );
   }, [s.fabrics, types, q]);
 
@@ -56,6 +61,9 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
           <div className="ar">مخزون الأقمشة</div>
         </div>
         <div className="acts">
+          <button className="btn ghost" onClick={() => setPrinting(rows)} disabled={!rows.length}>
+            <Icon name="print" size={18} /> Print labels{rows.length !== s.fabrics.length ? ` (${rows.length})` : ""}
+          </button>
           <button className="btn ghost" onClick={() => setDlg("record")}>
             <Icon name="pen" size={18} /> Record entry
           </button>
@@ -108,8 +116,21 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
           </div>
           <label className="search">
             <Icon name="search" size={18} />
-            <span className="sr">Search fabrics or suppliers</span>
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search fabric or supplier" />
+            <span className="sr">Search fabrics, suppliers or barcode</span>
+            <input
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search or scan a barcode"
+              onKeyDown={(e) => {
+                // A scanner types the number and presses Enter: open that fabric.
+                if (e.key !== "Enter") return;
+                e.preventDefault(); // stop the same Enter from submitting the dialog that opens
+                const hit = s.fabrics.find((f) => f.barcode === cleanCode(q));
+                if (hit) { setQ(""); setTimeout(() => setDlg(hit), 0); }
+                else if (cleanCode(q).length === 13) notify(`No fabric with barcode ${cleanCode(q)} in this branch`);
+              }}
+            />
           </label>
         </div>
         <table className="inv">
@@ -143,6 +164,7 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
                         <small>
                           {f.nameAr} {f.colourAr}
                         </small>
+                        <small className="code"><Icon name="barcode" size={12} /> {f.barcode}</small>
                       </div>
                     </div>
                   </td>
@@ -190,7 +212,8 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
 
       {dlg === "add" && <AddFabric onClose={() => setDlg(null)} notify={notify} />}
       {dlg === "record" && <RecordEntry onClose={() => setDlg(null)} notify={notify} />}
-      {dlg && typeof dlg === "object" && <EditFabric f={dlg} onClose={() => setDlg(null)} notify={notify} />}
+      {dlg && typeof dlg === "object" && <EditFabric f={dlg} onClose={() => setDlg(null)} notify={notify} onPrint={() => setPrinting([dlg])} />}
+      {printing && <PrintLabels fabrics={printing} onDone={() => setPrinting(null)} />}
     </>
   );
 }
@@ -248,7 +271,7 @@ function AddFabric({ onClose, notify }: { onClose: () => void; notify: (m: strin
   );
 }
 
-function EditFabric({ f, onClose, notify }: { f: Fabric; onClose: () => void; notify: (m: string) => void }) {
+function EditFabric({ f, onClose, notify, onPrint }: { f: Fabric; onClose: () => void; notify: (m: string) => void; onPrint: () => void }) {
   const { d } = useStore();
   const [qty, setQty] = useState(String(f.qty));
   const [reorder, setReorder] = useState(String(f.reorder));
@@ -271,6 +294,12 @@ function EditFabric({ f, onClose, notify }: { f: Fabric; onClose: () => void; no
         <div className="grid2">
           <label><span className="label">In stock ({f.unit})</span><input className="fld" type="number" min="0" step="0.5" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} /></label>
           <label><span className="label">Reorder at</span><input className="fld" type="number" min="0" step="1" inputMode="numeric" value={reorder} onChange={(e) => setReorder(e.target.value)} /></label>
+        </div>
+        <div className="barcode-box">
+          <Barcode code={f.barcode} height={70} />
+          <button type="button" className="btn ghost sm" onClick={onPrint}>
+            <Icon name="print" size={16} /> Print label
+          </button>
         </div>
         <PriceFields branch={f.branch} price={price} cost={cost} setPrice={setPrice} setCost={setCost} />
         {priceErr && <div className="err" role="alert">{priceErr}</div>}

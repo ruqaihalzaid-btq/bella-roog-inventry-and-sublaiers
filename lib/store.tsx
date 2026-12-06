@@ -7,6 +7,7 @@ import {
   type Branch, type Entry, type Fabric, type FabricFields, type FabricRequest, type Order, type Person, type Sale,
 } from "./data";
 import { fetchAll, remote } from "./remote";
+import { nextBarcode } from "./barcode";
 import { isShared, supabase } from "./supabase";
 
 type State = {
@@ -22,7 +23,7 @@ export type Action =
   | { type: "setLang"; lang: "en" | "ar" }
   | { type: "saveEntry"; entry: Omit<Entry, "id" | "at" | "status">; approved?: boolean }
   | { type: "review"; id: string; ok: boolean }
-  | { type: "addFabric"; fabric: Omit<Fabric, "id"> }
+  | { type: "addFabric"; fabric: Omit<Fabric, "id" | "barcode"> }
   | { type: "editFabric"; id: string; qty: number; reorder: number; price: number; cost: number }
   | { type: "deleteFabric"; id: string }
   | { type: "createOrder"; fabricId: string; qty: number }
@@ -73,7 +74,7 @@ function reducer(s: State, a: Action): State {
       return { ...s, entries, fabrics };
     }
     case "addFabric":
-      return { ...s, fabrics: [...s.fabrics, { ...a.fabric, id: uid() }] };
+      return { ...s, fabrics: [...s.fabrics, { ...a.fabric, id: uid(), barcode: nextBarcode(a.fabric.branch, s.fabrics.map((f) => f.barcode)) }] };
     case "editFabric":
       return { ...s, fabrics: s.fabrics.map((f) => (f.id === a.id ? { ...f, qty: a.qty, reorder: a.reorder, price: a.price, cost: a.cost } : f)) };
     case "deleteFabric":
@@ -104,8 +105,9 @@ function reducer(s: State, a: Action): State {
       if (r.kind === "add") {
         const d = r.data;
         const type = d.type ?? "Velvet";
+        const branch = s.people.find((p) => p.id === r.by)?.branch ?? "kw";
         const fabric: Fabric = {
-          id: uid(), branch: s.people.find((p) => p.id === r.by)?.branch ?? "kw", price: 0, cost: 0, name: (d.name ?? "").trim(), colour: (d.colour ?? "").trim(), nameAr: d.nameAr ?? "", colourAr: d.colourAr ?? "",
+          id: uid(), branch, barcode: nextBarcode(branch, s.fabrics.map((f) => f.barcode)), price: 0, cost: 0, name: (d.name ?? "").trim(), colour: (d.colour ?? "").trim(), nameAr: d.nameAr ?? "", colourAr: d.colourAr ?? "",
           type, hex: d.hex ?? "#cccccc", qty: Math.max(0, d.qty ?? 0), reorder: Math.max(0, a.reorder ?? 10), unit: unitFor(type),
           supplierId: a.supplierId ?? "s1",
         };
@@ -216,7 +218,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
     try {
       const raw = localStorage.getItem(KEY);
-      if (raw) dispatch({ type: "load", state: { ...fresh(), ...JSON.parse(raw) } });
+      if (raw) {
+        const saved = { ...fresh(), ...JSON.parse(raw) } as State;
+        // Demo data saved before barcodes existed: give each fabric one.
+        const fabrics: Fabric[] = [];
+        for (const f of saved.fabrics) {
+          fabrics.push(f.barcode ? f : { ...f, barcode: nextBarcode(f.branch, [...saved.fabrics, ...fabrics].map((x) => x.barcode ?? "")) });
+        }
+        dispatch({ type: "load", state: { ...saved, fabrics } });
+      }
     } catch {}
     localLoaded.current = true;
   }, []);
