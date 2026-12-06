@@ -2,6 +2,7 @@
 
 Design for the boutique's fabric stock and supplier tracking.
 
+- Website: https://ruqaihalzaid-btq.github.io/bella-roog-inventry-and-sublaiers/
 - Working app (Next.js): https://claude.ai/artifact/YPTGio6UFTAQJf27SKR8Kx
 - Design canvas: https://claude.ai/artifact/BSGjnvz5vCzvKvnp5oQoGi
 
@@ -19,6 +20,8 @@ npm install
 npm run dev      # http://localhost:3000
 npm run build    # static site in out/
 ```
+
+Every push to `main` rebuilds and publishes the website (`.github/workflows/deploy.yml`, GitHub Pages).
 
 `scripts/relative-paths.mjs` runs after the build so the site works from any folder
 (it renames `_next` to `assets`, which the artifact host requires).
