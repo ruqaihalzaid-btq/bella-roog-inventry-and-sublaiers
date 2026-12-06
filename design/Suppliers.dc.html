@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suppliers</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&amp;family=Inter:wght@400;500;600&amp;family=Tajawal:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#f4efe6}
+a{color:#0a0a0a}a:hover{color:#8b1a1a}
+.app{container-type:inline-size}.m-only{display:none!important}
+@container (max-width:899px){
+.shell{flex-direction:column!important;flex-wrap:nowrap!important}.m-only{display:flex!important}
+.nav{order:2;position:sticky;bottom:0;z-index:5;max-width:none!important;flex:none!important;padding:6px 8px!important;border-right:0!important;border-top:1px solid #d8d0c3;gap:0!important}
+.nav .d-only{display:none!important}.nav-links{flex-direction:row!important}
+.nav-links a{flex:1;flex-direction:column;justify-content:center;gap:4px!important;padding:6px 4px!important;font-size:11px!important;background:transparent!important;color:#5f5a52!important;border-radius:16px!important;text-align:center}
+.nav-links a.on{color:#0a0a0a!important;font-weight:600}.nav-links a.on svg{color:#8b1a1a}
+.main{padding:20px 16px 24px!important;gap:20px!important}.main h1{font-size:34px!important}
+.acts{width:100%;justify-content:center}.alert{order:-1}}
+@container (max-width:599px){.cards{grid-template-columns:minmax(0,1fr)!important}.alert{border-radius:20px!important;padding:20px!important}.alert h2{font-size:26px!important}}
+</style>
+</helmet>
+<div class="app" style="min-height: 100vh; background: #f4efe6; color: #0a0a0a; font-family: Inter, system-ui, sans-serif">
+<div class="shell" style="min-height: 100vh; display: flex; flex-wrap: wrap; align-items: stretch">
+
+<nav class="nav" aria-label="Main" style="flex: 1 1 220px; max-width: 260px; box-sizing: border-box; padding: 32px 22px; background: #ffffff; border-right: 1px solid #d8d0c3; display: flex; flex-direction: column; gap: 32px">
+<div class="d-only" style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+<img src="/_blob/978babc0c11956b6d78f805e3dbfcae4" alt="Bella Roog — reflect who you are" width="150" height="150" style="display: block; width: 150px; height: 150px; align-self: center; mix-blend-mode: multiply">
+<div style="font-family: Tajawal, sans-serif; font-size: 12px; color: #5f5a52">بيلا روج بوتيك</div>
+</div>
+<div class="nav-links" style="display: flex; flex-direction: column; gap: 4px">
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 999px; color: #0a0a0a; text-decoration: none; font-size: 14px">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l8-4 8 4-8 4-8-4z"></path><path d="M4 12l8 4 8-4"></path><path d="M4 17l8 4 8-4"></path></svg>Inventory</a>
+<a class="on" href="Suppliers.dc.html" aria-current="page" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 999px; background: #0a0a0a; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3z"></path><path d="M14 10h4l3 3v3h-7"></path><circle cx="7" cy="18" r="1.6"></circle><circle cx="17" cy="18" r="1.6"></circle></svg>Suppliers</a>
+<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 999px; color: #0a0a0a; text-decoration: none; font-size: 14px">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"></path><path d="M9 10h6M9 14h6M9 18h4"></path></svg>Orders</a>
+<a href="Team.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 999px; color: #0a0a0a; text-decoration: none; font-size: 14px">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"></circle><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"></path><circle cx="17" cy="9" r="2.4"></circle><path d="M16 14.2c2.8.2 5 2.6 5 5.8"></path></svg>Team</a>
+</div>
+</nav>
+
+<main class="main" style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 40px 40px 56px; display: flex; flex-direction: column; gap: 28px; max-width: 1200px">
+
+<div class="m-only" style="justify-content: space-between; align-items: center; gap: 12px">
+<img src="/_blob/978babc0c11956b6d78f805e3dbfcae4" alt="Bella Roog — reflect who you are" width="64" height="64" style="display: block; width: 64px; height: 64px; mix-blend-mode: multiply">
+<div style="font-family: Tajawal, sans-serif; font-size: 12px; color: #5f5a52">بيلا روج بوتيك</div>
+</div>
+
+<header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.18em; color: #5f5a52">WORKROOM · SOURCING</div>
+<h1 style="margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 44px; font-weight: 600; line-height: 1.02">Suppliers</h1>
+<div style="font-family: Tajawal, sans-serif; font-size: 16px; color: #5f5a52">الموردون</div>
+</div>
+<button class="acts" type="button" style="min-height: 44px; padding: 0 22px; border-radius: 999px; border: 0; background: #0a0a0a; color: #ffffff; font: 600 14px Inter, sans-serif; display: flex; align-items: center; gap: 8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add supplier</button>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+
+<section class="cards" aria-label="Supplier list" style="flex: 3 1 520px; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px">
+<sc-for list="{{sups}}" as="s" hint-placeholder-count="4">
+<article style="background: #ffffff; border: 1px solid #d8d0c3; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+<h2 style="margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 24px; font-weight: 600; line-height: 1.1">{{s.name}}</h2>
+<div style="font-size: 13px; color: #5f5a52">{{s.where}}</div>
+</div>
+<span style="{{s.pill}}">{{s.tag}}</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{s.fabrics}}" as="f" hint-placeholder-count="2">
+<span style="display: flex; align-items: center; gap: 6px; padding: 5px 10px 5px 6px; border: 1px solid #d8d0c3; border-radius: 999px; font-size: 12px"><span style="{{f.dot}}"></span>{{f.label}}</span>
+</sc-for>
+</div>
+<dl style="margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; font-size: 13px">
+<div><dt style="font-size: 11px; font-weight: 600; letter-spacing: 0.12em; color: #5f5a52">LEAD TIME</dt><dd style="margin: 2px 0 0; font-weight: 600">{{s.lead}}</dd></div>
+<div><dt style="font-size: 11px; font-weight: 600; letter-spacing: 0.12em; color: #5f5a52">MIN. ORDER</dt><dd style="margin: 2px 0 0; font-weight: 600">{{s.moq}}</dd></div>
+</dl>
+<div style="display: flex; gap: 8px; padding-top: 14px; border-top: 1px solid #d8d0c3">
+<a href="#" style="flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid #d8d0c3; border-radius: 999px; text-decoration: none; font-size: 13px; font-weight: 600"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg>Contact</a>
+<a href="#reorder" style="flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 999px; background: #d8d0c3; text-decoration: none; font-size: 13px; font-weight: 600">Reorder</a>
+</div>
+</article>
+</sc-for>
+</section>
+
+<aside class="alert" id="reorder" aria-label="New purchase order" style="flex: 1 1 300px; min-width: 0; box-sizing: border-box; background: #8b1a1a; color: #ffffff; border-radius: 28px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.18em; color: #d8d0c3">NEEDS REORDER</div>
+<h2 style="margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 30px; font-weight: 600; line-height: 1.05">Ruby velvet is running low</h2>
+<p style="margin: 0; font-size: 13.5px; line-height: 1.55; color: #f4efe6">8 m left against a reorder level of 20 m. Enough for about two Layla kaftans.</p>
+<div style="display: flex; flex-direction: column; gap: 10px; background: rgba(255,255,255,0.1); border-radius: 20px; padding: 16px">
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 13px"><span style="color: #d8d0c3">Supplier</span><span style="font-weight: 600">[Velvet mill]</span></div>
+<label style="display: flex; justify-content: space-between; align-items: center; font-size: 13px; gap: 12px"><span style="color: #d8d0c3">Quantity (m)</span><input type="number" inputmode="decimal" value="40" style="width: 88px; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 999px; border: 0; font: 600 16px Inter, sans-serif; text-align: right; color: #0a0a0a"></label>
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 13px"><span style="color: #d8d0c3">Expected</span><span style="font-weight: 600">[lead time]</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 13px"><span style="color: #d8d0c3">Estimated cost</span><span style="font-weight: 600">KWD [total]</span></div>
+</div>
+<button type="button" style="min-height: 48px; border-radius: 999px; border: 0; background: #ffffff; color: #0a0a0a; font: 600 14px Inter, sans-serif">Create purchase order</button>
+<div style="font-size: 12px; color: #d8d0c3; text-align: center">Midnight chiffon · 40 m already on order</div>
+</aside>
+
+</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1040}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dot = (c) => 'width:16px;height:16px;border-radius:50%;background:' + c + ';box-shadow:0 0 0 1px #d8d0c3';
+    const pill = (bg, fg) => 'white-space:nowrap;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:600;background:' + bg + ';color:' + fg;
+    const sups = [
+      { name: '[Velvet mill]', where: '[City, country]', lead: '[x] weeks', moq: '[x] m', tag: '1 low item', pill: pill('#8b1a1a', '#ffffff'),
+        fabrics: [{ label: 'Pearl velvet', dot: dot('#f4ece0') }, { label: 'Ruby velvet', dot: dot('#9a3346') }] },
+      { name: '[Silk house]', where: '[City, country]', lead: '[x] weeks', moq: '[x] m', tag: '1 order open', pill: pill('#0a0a0a', '#ffffff'),
+        fabrics: [{ label: 'Emerald crepe', dot: dot('#2c6b5c') }, { label: 'Midnight chiffon', dot: dot('#2a3466') }] },
+      { name: '[Linen weaver]', where: '[City, country]', lead: '[x] weeks', moq: '[x] m', tag: 'All stocked', pill: pill('#f4efe6', '#0a0a0a') + ';border:1px solid #d8d0c3',
+        fabrics: [{ label: 'Rose sand linen', dot: dot('#c9a7a0') }, { label: 'Cream satin', dot: dot('#f1e6d4') }] },
+      { name: '[Trim supplier]', where: '[City, country]', lead: '[x] weeks', moq: '[x] spools', tag: 'All stocked', pill: pill('#f4efe6', '#0a0a0a') + ';border:1px solid #d8d0c3',
+        fabrics: [{ label: 'Gold tatreez thread', dot: dot('#d8b878') }] }
+    ];
+    return { sups };
+  }
+}
+</script>
+</body>
+</html>

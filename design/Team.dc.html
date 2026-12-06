@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team and access</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&amp;family=Inter:wght@400;500;600&amp;family=Tajawal:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#f4efe6}
+a{color:#0a0a0a}a:hover{color:#8b1a1a}
+.perm th{font:600 11px/1.3 Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#5f5a52;text-align:left;padding:12px 16px;border-bottom:1px solid #d8d0c3}
+.perm td{padding:14px 16px;border-bottom:1px solid #d8d0c3;font-size:14px;vertical-align:middle}
+.app{container-type:inline-size}.m-only{display:none!important}
+@container (max-width:899px){
+.shell{flex-direction:column!important;flex-wrap:nowrap!important}.m-only{display:flex!important}
+.nav{order:2;position:sticky;bottom:0;z-index:5;max-width:none!important;flex:none!important;padding:6px 8px!important;border-right:0!important;border-top:1px solid #d8d0c3;gap:0!important}
+.nav .d-only{display:none!important}.nav-links{flex-direction:row!important}
+.nav-links a{flex:1;flex-direction:column;justify-content:center;gap:4px!important;padding:6px 4px!important;font-size:11px!important;background:transparent!important;color:#5f5a52!important;border-radius:16px!important;text-align:center}
+.nav-links a.on{color:#0a0a0a!important;font-weight:600}.nav-links a.on svg{color:#8b1a1a}
+.main{padding:20px 16px 24px!important;gap:20px!important}.main h1{font-size:34px!important}.acts{width:100%;justify-content:center}}
+@container (max-width:599px){.perm th:first-child,.perm td:first-child{padding-left:12px!important}.perm th,.perm td{padding:12px 8px!important;font-size:13px!important}}
+</style>
+</helmet>
+<div class="app" style="min-height: 100vh; background: #f4efe6; color: #0a0a0a; font-family: Inter, system-ui, sans-serif">
+<div class="shell" style="min-height: 100vh; display: flex; flex-wrap: wrap; align-items: stretch">
+
+<nav class="nav" aria-label="Main" style="flex: 1 1 220px; max-width: 260px; box-sizing: border-box; padding: 32px 22px; background: #ffffff; border-right: 1px solid #d8d0c3; display: flex; flex-direction: column; gap: 32px">
+<div class="d-only" style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+<img src="/_blob/978babc0c11956b6d78f805e3dbfcae4" alt="Bella Roog — reflect who you are" width="150" height="150" style="display: block; width: 150px; height: 150px; align-self: center; mix-blend-mode: multiply">
+<div style="font-family: Tajawal, sans-serif; font-size: 12px; color: #5f5a52">بيلا روج بوتيك</div>
+</div>
+<div class="nav-links" style="display: flex; flex-direction: column; gap: 4px">
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 999px; color: #0a0a0a; text-decoration: none; font-size: 14px">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l8-4 8 4-8 4-8-4z"></path><path d="M4 12l8 4 8-4"></path><path d="M4 17l8 4 8-4"></path></svg>Inventory</a>
+<a href="Suppliers.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 999px; color: #0a0a0a; text-decoration: none; font-size: 14px">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3z"></path><path d="M14 10h4l3 3v3h-7"></path><circle cx="7" cy="18" r="1.6"></circle><circle cx="17" cy="18" r="1.6"></circle></svg>Suppliers</a>
+<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 999px; color: #0a0a0a; text-decoration: none; font-size: 14px">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"></path><path d="M9 10h6M9 14h6M9 18h4"></path></svg>Orders</a>
+<a class="on" href="Team.dc.html" aria-current="page" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 999px; background: #0a0a0a; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"></circle><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"></path><circle cx="17" cy="9" r="2.4"></circle><path d="M16 14.2c2.8.2 5 2.6 5 5.8"></path></svg>Team</a>
+</div>
+</nav>
+
+<main class="main" style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 40px 40px 56px; display: flex; flex-direction: column; gap: 28px; max-width: 1200px">
+
+<div class="m-only" style="justify-content: space-between; align-items: center; gap: 12px">
+<img src="/_blob/978babc0c11956b6d78f805e3dbfcae4" alt="Bella Roog — reflect who you are" width="64" height="64" style="display: block; width: 64px; height: 64px; mix-blend-mode: multiply">
+<div style="font-family: Tajawal, sans-serif; font-size: 12px; color: #5f5a52">بيلا روج بوتيك</div>
+</div>
+
+<header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.18em; color: #5f5a52">ADMIN · SETTINGS</div>
+<h1 style="margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 44px; font-weight: 600; line-height: 1.02">Team &amp; access</h1>
+<div style="font-family: Tajawal, sans-serif; font-size: 16px; color: #5f5a52">الفريق والصلاحيات</div>
+</div>
+<button class="acts" type="button" style="min-height: 44px; padding: 0 22px; border-radius: 999px; border: 0; background: #0a0a0a; color: #ffffff; font: 600 14px Inter, sans-serif; display: flex; align-items: center; gap: 8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Invite user</button>
+</header>
+
+<section aria-label="People" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px">
+<sc-for list="{{people}}" as="p" hint-placeholder-count="4">
+<article style="{{p.card}}">
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="{{p.avatar}}">{{p.initial}}</span>
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">{{p.name}}</h2>
+<div style="{{p.subStyle}}">{{p.contact}}</div>
+</div>
+</div>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+<span style="{{p.pill}}">{{p.role}}</span>
+<span style="{{p.subStyle}}">{{p.seen}}</span>
+</div>
+<div style="{{p.desc}}">{{p.can}}</div>
+</article>
+</sc-for>
+</section>
+
+<section aria-label="What each role can do" style="background: #ffffff; border: 1px solid #d8d0c3; border-radius: 20px; overflow: hidden">
+<div style="padding: 20px 16px 8px; display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 26px; font-weight: 600">What each role can do</h2>
+<p style="margin: 0; font-size: 13.5px; line-height: 1.55; color: #5f5a52">Input users add entries and can see how much stock is left. Every entry they save shows up here for the admin to check.</p>
+</div>
+<div style="overflow-x: auto">
+<table class="perm" style="width: 100%; border-collapse: collapse">
+<thead><tr><th>Action</th><th style="text-align: center">Admin</th><th style="text-align: center">Input user</th></tr></thead>
+<tbody>
+<sc-for list="{{perms}}" as="r" hint-placeholder-count="9">
+<tr>
+<td>{{r.label}}</td>
+<td style="text-align: center"><span style="{{r.aStyle}}">{{r.a}}</span></td>
+<td style="text-align: center"><span style="{{r.uStyle}}">{{r.u}}</span></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</section>
+
+<section aria-label="Entries to review" style="background: #ffffff; border: 1px solid #d8d0c3; border-radius: 20px; display: flex; flex-direction: column">
+<div style="padding: 20px 16px 8px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap">
+<h2 style="margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 26px; font-weight: 600">Latest entries from input users</h2>
+<a href="StaffEntry.dc.html" style="font-size: 13px; font-weight: 600">See the input screen</a>
+</div>
+<sc-for list="{{entries}}" as="e" hint-placeholder-count="3">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 14px 16px; border-top: 1px solid #d8d0c3">
+<span style="{{e.dot}}"></span>
+<div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 14px; font-weight: 600">{{e.what}}</span>
+<span style="font-size: 13px; color: #5f5a52">{{e.who}}</span>
+</div>
+<span style="{{e.pill}}">{{e.kind}}</span>
+<div style="display: flex; gap: 8px">
+<button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #d8d0c3; background: #ffffff; color: #0a0a0a; font: 600 13px Inter, sans-serif">Edit</button>
+<button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 999px; border: 0; background: #0a0a0a; color: #ffffff; font: 600 13px Inter, sans-serif">Approve</button>
+</div>
+</div>
+</sc-for>
+</section>
+
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1040}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const pill = (bg, fg, bd) => 'display:inline-block;white-space:nowrap;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:600;background:' + bg + ';color:' + fg + ';border:1px solid ' + (bd || bg);
+    const sub = 'font-size:13px;color:#5f5a52';
+    const base = 'border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:14px;';
+    const av = (bg, fg) => 'width:44px;height:44px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font:600 16px Inter,sans-serif;background:' + bg + ';color:' + fg;
+    const people = [
+      { name: '[Admin name]', initial: 'A', contact: '[email or phone]', role: 'Admin', seen: 'Owner', can: 'Full access: stock, costs, suppliers, orders and team.',
+        card: base + 'background:#0a0a0a;color:#ffffff', avatar: av('#8b1a1a', '#ffffff'), pill: pill('#ffffff', '#0a0a0a'), subStyle: 'font-size:13px;color:#d8d0c3', desc: 'font-size:13px;line-height:1.5;color:#d8d0c3' },
+      { name: '[User 1]', initial: '1', contact: '[email or phone]', role: 'Input only', seen: 'Active', can: 'Records fabric used and fabric received.',
+        card: base + 'background:#ffffff;border:1px solid #d8d0c3', avatar: av('#d8d0c3', '#0a0a0a'), pill: pill('#f4efe6', '#0a0a0a', '#d8d0c3'), subStyle: sub, desc: 'font-size:13px;line-height:1.5;color:#5f5a52' },
+      { name: '[User 2]', initial: '2', contact: '[email or phone]', role: 'Input only', seen: 'Active', can: 'Records fabric used and fabric received.',
+        card: base + 'background:#ffffff;border:1px solid #d8d0c3', avatar: av('#d8d0c3', '#0a0a0a'), pill: pill('#f4efe6', '#0a0a0a', '#d8d0c3'), subStyle: sub, desc: 'font-size:13px;line-height:1.5;color:#5f5a52' },
+      { name: '[User 3]', initial: '3', contact: '[email or phone]', role: 'Input only', seen: 'Invite sent', can: 'Records fabric used and fabric received.',
+        card: base + 'background:#ffffff;border:1px solid #d8d0c3', avatar: av('#d8d0c3', '#0a0a0a'), pill: pill('#f4efe6', '#0a0a0a', '#d8d0c3'), subStyle: sub, desc: 'font-size:13px;line-height:1.5;color:#5f5a52' }
+    ];
+    const yes = 'display:inline-flex;align-items:center;justify-content:center;min-width:64px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#0a0a0a;color:#ffffff';
+    const no = 'display:inline-flex;align-items:center;justify-content:center;min-width:64px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#ffffff;color:#5f5a52;border:1px solid #d8d0c3';
+    const rows = [
+      ['Record fabric used', 1, 1],
+      ['Record fabric received', 1, 1],
+      ['See fabric names and swatches', 1, 1],
+      ['See stock left', 1, 1],
+      ['See costs and stock value', 1, 0],
+      ['Add, edit or delete fabrics', 1, 0],
+      ['Edit or delete entries', 1, 0],
+      ['Manage suppliers and orders', 1, 0],
+      ['Invite or remove users', 1, 0]
+    ];
+    const perms = rows.map(([label, a, u]) => ({ label, a: a ? 'Yes' : 'No', u: u ? 'Yes' : 'No', aStyle: a ? yes : no, uStyle: u ? yes : no }));
+    const dot = (c) => 'width:28px;height:28px;border-radius:50%;flex:none;background:' + c + ';box-shadow:0 0 0 2px #fff,0 0 0 3px #d8d0c3';
+    const entries = [
+      { what: 'Velvet · Ruby — 3 m', who: '[User 1] · [time]', kind: 'Used', dot: dot('#9a3346'), pill: pill('#f4efe6', '#0a0a0a', '#d8d0c3') },
+      { what: 'Satin lining · Cream — 20 m', who: '[User 2] · [time]', kind: 'Received', dot: dot('#f1e6d4'), pill: pill('#0a0a0a', '#ffffff') },
+      { what: 'Tatreez thread · Gold — 2 spools', who: '[User 1] · [time]', kind: 'Used', dot: dot('#d8b878'), pill: pill('#f4efe6', '#0a0a0a', '#d8d0c3') }
+    ];
+    return { people, perms, entries };
+  }
+}
+</script>
+</body>
+</html>

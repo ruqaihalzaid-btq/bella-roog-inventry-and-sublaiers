@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fabric inventory</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&amp;family=Inter:wght@400;500;600&amp;family=Tajawal:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#f4efe6}
+a{color:#0a0a0a}a:hover{color:#8b1a1a}
+th{font:600 11px/1.3 Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#5f5a52;text-align:left;padding:12px 16px;border-bottom:1px solid #d8d0c3;white-space:nowrap}
+td{padding:14px 16px;border-bottom:1px solid #d8d0c3;vertical-align:middle}
+.fchk{position:absolute;opacity:0;width:1px;height:1px;margin:0}.chip{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;box-sizing:border-box;border-radius:999px;font:500 13px Inter,sans-serif;cursor:pointer;background:#fff;color:#0a0a0a;border:1px solid #d8d0c3;user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}.fchk:checked+.chip,.fab:not(:has(.fchk:checked)) .chip-all{background:#0a0a0a;color:#fff;border-color:#0a0a0a}.chip-all{margin:0}.fchk:focus-visible+.chip{outline:2px solid #8b1a1a;outline-offset:2px}
+.fab:has(.fchk:checked):not(:has(#f-velvet:checked)) .inv tr[data-type="Velvet"]{display:none!important}.fab:has(.fchk:checked):not(:has(#f-silk:checked)) .inv tr[data-type="Silk"]{display:none!important}.fab:has(.fchk:checked):not(:has(#f-chiffon:checked)) .inv tr[data-type="Chiffon"]{display:none!important}.fab:has(.fchk:checked):not(:has(#f-linen:checked)) .inv tr[data-type="Linen"]{display:none!important}.fab:has(.fchk:checked):not(:has(#f-lining:checked)) .inv tr[data-type="Lining"]{display:none!important}.fab:has(.fchk:checked):not(:has(#f-thread:checked)) .inv tr[data-type="Thread"]{display:none!important}
+.app{container-type:inline-size}.m-only{display:none!important}
+@container (max-width:899px){
+.shell{flex-direction:column!important;flex-wrap:nowrap!important}.m-only{display:flex!important}
+.nav{order:2;position:sticky;bottom:0;z-index:5;max-width:none!important;flex:none!important;padding:6px 8px!important;border-right:0!important;border-top:1px solid #d8d0c3;gap:0!important}
+.nav .d-only{display:none!important}.nav-links{flex-direction:row!important}
+.nav-links a{flex:1;flex-direction:column;justify-content:center;gap:4px!important;padding:6px 4px!important;font-size:11px!important;background:transparent!important;color:#5f5a52!important;border-radius:16px!important;text-align:center}
+.nav-links a.on{color:#0a0a0a!important;font-weight:600}.nav-links a.on svg{color:#8b1a1a}
+.main{padding:20px 16px 24px!important;gap:20px!important}.main h1{font-size:34px!important}
+.acts{width:100%}.acts>*{flex:1 1 0;justify-content:center}.search{min-width:0!important;flex:1 1 100%}}
+@container (max-width:799px){
+.inv{min-width:0!important}.inv,.inv tbody{display:block}.inv thead{display:none}
+.inv tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;padding:16px;border-bottom:1px solid #d8d0c3}
+.inv td{border:0;padding:0}.inv td.full{grid-column:1/-1}
+.inv td[data-label]::before{content:attr(data-label);display:block;font:600 10px/1.4 Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#5f5a52;margin-bottom:2px}}
+@container (max-width:599px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}.big{font-size:26px!important}.tile{padding:16px!important}.chips{flex-wrap:nowrap!important;overflow-x:auto;width:100%;padding-bottom:4px}.chips>*{flex:none}}
+</style>
+</helmet>
+<div class="app" style="min-height: 100vh; background: #f4efe6; color: #0a0a0a; font-family: Inter, system-ui, sans-serif">
+<div class="shell" style="min-height: 100vh; display: flex; flex-wrap: wrap; align-items: stretch">
+
+<nav class="nav" aria-label="Main" style="flex: 1 1 220px; max-width: 260px; box-sizing: border-box; padding: 32px 22px; background: #ffffff; border-right: 1px solid #d8d0c3; display: flex; flex-direction: column; gap: 32px">
+<div class="d-only" style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+<img src="/_blob/978babc0c11956b6d78f805e3dbfcae4" alt="Bella Roog — reflect who you are" width="150" height="150" style="display: block; width: 150px; height: 150px; align-self: center; mix-blend-mode: multiply">
+<div style="font-family: Tajawal, sans-serif; font-size: 12px; color: #5f5a52">بيلا روج بوتيك</div>
+</div>
+<div class="nav-links" style="display: flex; flex-direction: column; gap: 4px">
+<a class="on" href="Main.dc.html" aria-current="page" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 999px; background: #0a0a0a; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l8-4 8 4-8 4-8-4z"></path><path d="M4 12l8 4 8-4"></path><path d="M4 17l8 4 8-4"></path></svg>Inventory</a>
+<a href="Suppliers.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 999px; color: #0a0a0a; text-decoration: none; font-size: 14px">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3z"></path><path d="M14 10h4l3 3v3h-7"></path><circle cx="7" cy="18" r="1.6"></circle><circle cx="17" cy="18" r="1.6"></circle></svg>Suppliers</a>
+<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 999px; color: #0a0a0a; text-decoration: none; font-size: 14px">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"></path><path d="M9 10h6M9 14h6M9 18h4"></path></svg>Orders</a>
+<a href="Team.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 999px; color: #0a0a0a; text-decoration: none; font-size: 14px">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"></circle><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"></path><circle cx="17" cy="9" r="2.4"></circle><path d="M16 14.2c2.8.2 5 2.6 5 5.8"></path></svg>Team</a>
+</div>
+</nav>
+
+<main class="main" style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 40px 40px 56px; display: flex; flex-direction: column; gap: 28px; max-width: 1200px">
+
+<div class="m-only" style="justify-content: space-between; align-items: center; gap: 12px">
+<img src="/_blob/978babc0c11956b6d78f805e3dbfcae4" alt="Bella Roog — reflect who you are" width="64" height="64" style="display: block; width: 64px; height: 64px; mix-blend-mode: multiply">
+<div style="font-family: Tajawal, sans-serif; font-size: 12px; color: #5f5a52">بيلا روج بوتيك</div>
+</div>
+
+<header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.18em; color: #5f5a52">WORKROOM · STOCK</div>
+<h1 style="margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 44px; font-weight: 600; line-height: 1.02">Fabric inventory</h1>
+<div style="font-family: Tajawal, sans-serif; font-size: 16px; color: #5f5a52">مخزون الأقمشة</div>
+</div>
+<div class="acts" style="display: flex; gap: 8px; flex-wrap: wrap">
+<button type="button" style="min-height: 44px; padding: 0 20px; border-radius: 999px; border: 1px solid #d8d0c3; background: #ffffff; color: #0a0a0a; font: 600 14px Inter, sans-serif; display: flex; align-items: center">Record usage</button>
+<button type="button" style="min-height: 44px; padding: 0 22px; border-radius: 999px; border: 0; background: #0a0a0a; color: #ffffff; font: 600 14px Inter, sans-serif; display: flex; align-items: center; gap: 8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add fabric</button>
+</div>
+</header>
+
+<section class="tiles" aria-label="Summary" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px">
+<div class="tile" style="background: #ffffff; border: 1px solid #d8d0c3; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12px; font-weight: 600; letter-spacing: 0.12em; color: #5f5a52">FABRICS TRACKED</div>
+<div class="big" style="font-family: 'Cormorant Garamond', Georgia, serif; font-size: 40px; font-weight: 600; line-height: 1">7</div>
+<div style="font-size: 13px; color: #5f5a52">6 fabrics · 1 thread</div>
+</div>
+<div class="tile" style="background: #ffffff; border: 1px solid #d8d0c3; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12px; font-weight: 600; letter-spacing: 0.12em; color: #5f5a52">BELOW REORDER</div>
+<div class="big" style="font-family: 'Cormorant Garamond', Georgia, serif; font-size: 40px; font-weight: 600; line-height: 1; color: #8b1a1a">2</div>
+<div style="font-size: 13px; color: #5f5a52">Ruby velvet, Midnight chiffon</div>
+</div>
+<div class="tile" style="background: #ffffff; border: 1px solid #d8d0c3; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12px; font-weight: 600; letter-spacing: 0.12em; color: #5f5a52">ON ORDER</div>
+<div class="big" style="font-family: 'Cormorant Garamond', Georgia, serif; font-size: 40px; font-weight: 600; line-height: 1; color: #0a0a0a">1</div>
+<div style="font-size: 13px; color: #5f5a52">40 m due [date]</div>
+</div>
+<div class="tile" style="background: #0a0a0a; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 8px; color: #ffffff">
+<div style="font-size: 12px; font-weight: 600; letter-spacing: 0.12em; color: #d8d0c3">STOCK VALUE</div>
+<div class="big" style="font-family: 'Cormorant Garamond', Georgia, serif; font-size: 40px; font-weight: 600; line-height: 1">KWD [total]</div>
+<div style="font-size: 13px; color: #d8d0c3">At last purchase cost</div>
+</div>
+</section>
+
+<section class="fab" aria-label="Fabrics" style="background: #ffffff; border: 1px solid #d8d0c3; border-radius: 20px; display: flex; flex-direction: column; overflow: hidden">
+<div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; padding: 16px">
+<form class="chips" role="group" aria-label="Filter by fabric type" style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<button class="chip chip-all" type="reset" aria-label="Show all fabrics">All</button>
+<input class="fchk" type="checkbox" id="f-velvet"><label class="chip" for="f-velvet">Velvet</label>
+<input class="fchk" type="checkbox" id="f-silk"><label class="chip" for="f-silk">Silk</label>
+<input class="fchk" type="checkbox" id="f-chiffon"><label class="chip" for="f-chiffon">Chiffon</label>
+<input class="fchk" type="checkbox" id="f-linen"><label class="chip" for="f-linen">Linen</label>
+<input class="fchk" type="checkbox" id="f-lining"><label class="chip" for="f-lining">Lining</label>
+<input class="fchk" type="checkbox" id="f-thread"><label class="chip" for="f-thread">Thread</label>
+</form>
+<label class="search" style="display: flex; align-items: center; gap: 8px; min-height: 44px; box-sizing: border-box; padding: 0 16px; border: 1px solid #d8d0c3; border-radius: 999px; min-width: 240px; color: #5f5a52">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"></circle><path d="M20 20l-4.5-4.5"></path></svg>
+<span style="position: absolute; left: -9999px">Search fabrics</span>
+<input type="search" placeholder="Search fabric or supplier" style="border: 0; outline: 0; font: 16px Inter, sans-serif; color: #0a0a0a; background: transparent; flex: 1; min-width: 0">
+</label>
+</div>
+<div style="overflow-x: auto">
+<table class="inv" style="width: 100%; border-collapse: collapse; font-size: 14px; min-width: 860px">
+<thead><tr><th>Fabric</th><th>Type</th><th>In stock</th><th>Reorder at</th><th>Cost / m</th><th>Supplier</th><th>Status</th></tr></thead>
+<tbody>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="7">
+<tr data-type="{{r.type}}">
+<td class="full"><div style="display: flex; align-items: center; gap: 12px">
+<span style="{{r.swatch}}"></span>
+<span style="display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0"><span style="font-weight: 600">{{r.name}}</span><span style="font-family: Tajawal, sans-serif; font-size: 13px; color: #5f5a52">{{r.ar}}</span></span>
+</div></td>
+<td data-label="Type" style="color: #5f5a52">{{r.type}}</td>
+<td data-label="In stock"><div style="display: flex; flex-direction: column; gap: 6px; min-width: 110px"><span style="font-weight: 600">{{r.qty}}</span><span style="height: 4px; background: #d8d0c3; border-radius: 999px; overflow: hidden"><span style="{{r.bar}}"></span></span></div></td>
+<td data-label="Reorder at" style="color: #5f5a52">{{r.reorder}}</td>
+<td data-label="Cost / m" style="color: #5f5a52">KWD [cost]</td>
+<td data-label="Supplier"><a href="Suppliers.dc.html" style="font-weight: 500">{{r.supplier}}</a></td>
+<td data-label="Status"><span style="{{r.pill}}">{{r.status}}</span></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</section>
+
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1040}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const data = [
+      { name: 'Velvet · Pearl', ar: 'مخمل لؤلؤي', type: 'Velvet', c: '#f4ece0', q: 42, r: 20, u: 'm', supplier: '[Velvet mill]', s: 'ok' },
+      { name: 'Velvet · Ruby', ar: 'مخمل ياقوتي', type: 'Velvet', c: '#9a3346', q: 8, r: 20, u: 'm', supplier: '[Velvet mill]', s: 'low' },
+      { name: 'Silk crepe · Emerald', ar: 'كريب حرير زمردي', type: 'Silk', c: '#2c6b5c', q: 31, r: 15, u: 'm', supplier: '[Silk house]', s: 'ok' },
+      { name: 'Chiffon · Midnight', ar: 'شيفون كحلي', type: 'Chiffon', c: '#2a3466', q: 0, r: 15, u: 'm', supplier: '[Silk house]', s: 'order' },
+      { name: 'Linen blend · Rose sand', ar: 'كتان وردي رملي', type: 'Linen', c: '#c9a7a0', q: 18, r: 15, u: 'm', supplier: '[Linen weaver]', s: 'ok' },
+      { name: 'Satin lining · Cream', ar: 'بطانة ساتان كريمي', type: 'Lining', c: '#f1e6d4', q: 60, r: 25, u: 'm', supplier: '[Linen weaver]', s: 'ok' },
+      { name: 'Tatreez thread · Gold', ar: 'خيط تطريز ذهبي', type: 'Thread', c: '#d8b878', q: 12, r: 10, u: 'spools', supplier: '[Trim supplier]', s: 'ok' }
+    ];
+    const pills = {
+      ok: ['In stock', '#f4efe6', '#0a0a0a'],
+      low: ['Low stock', '#8b1a1a', '#ffffff'],
+      order: ['Out · on order', '#0a0a0a', '#ffffff']
+    };
+    const rows = data.map((d) => {
+      const p = pills[d.s];
+      const pct = Math.min(100, Math.round((d.q / (d.r * 2.5)) * 100));
+      const barC = d.q < d.r ? '#8b1a1a' : '#0a0a0a';
+      return {
+        ...d,
+        qty: d.q + ' ' + d.u,
+        reorder: d.r + ' ' + d.u,
+        status: p[0],
+        swatch: 'width:36px;height:36px;border-radius:50%;flex:none;background:' + d.c + ';box-shadow:0 0 0 3px #fff,0 0 0 4px #d8d0c3',
+        bar: 'display:block;height:100%;width:' + pct + '%;background:' + barC,
+        pill: 'display:inline-block;white-space:nowrap;padding:5px 11px;border:1px solid ' + (d.s === 'ok' ? '#d8d0c3' : p[1]) + ';border-radius:999px;font-size:12px;font-weight:600;background:' + p[1] + ';color:' + p[2]
+      };
+    });
+    return { rows };
+  }
+}
+</script>
+</body>
+</html>
