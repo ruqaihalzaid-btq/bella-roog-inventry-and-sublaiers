@@ -38,6 +38,50 @@ export type Entry = {
   status: "waiting" | "approved" | "rejected";
 };
 
+/** Fabric details an input user may suggest. Reorder level and supplier stay with the admin. */
+export type FabricFields = Pick<Fabric, "name" | "colour" | "nameAr" | "colourAr" | "type" | "hex" | "qty" | "unit">;
+export const REQUEST_FIELDS: (keyof FabricFields)[] = ["name", "colour", "nameAr", "colourAr", "type", "hex", "qty", "unit"];
+
+/** A suggested new fabric, or suggested changes to one, waiting for the admin. */
+export type FabricRequest = {
+  id: string;
+  kind: "add" | "edit";
+  fabricId: string | null;
+  data: Partial<FabricFields>;
+  by: string;
+  at: number;
+  status: "waiting" | "approved" | "rejected";
+};
+
+export const unitFor = (t: FabricType): Fabric["unit"] => (t === "Thread" ? "spools" : "m");
+
+/** Check suggested fabric details; returns an error message or "". */
+export function checkFields(d: Partial<FabricFields>, kind: "add" | "edit"): string {
+  if (kind === "add" && (!d.name?.trim() || !d.colour?.trim())) return "Fabric and colour names are needed";
+  if (d.name !== undefined && (!d.name.trim() || d.name.length > 60)) return "Fabric name must be 1 to 60 characters";
+  if (d.colour !== undefined && (!d.colour.trim() || d.colour.length > 60)) return "Colour name must be 1 to 60 characters";
+  if (d.type !== undefined && !FABRIC_TYPES.includes(d.type)) return "Choose a fabric type";
+  if (d.hex !== undefined && !/^#[0-9a-fA-F]{6}$/.test(d.hex)) return "Choose a swatch colour";
+  if (d.qty !== undefined && !(Number.isFinite(d.qty) && d.qty >= 0)) return "Stock must be 0 or more";
+  if (kind === "edit" && Object.keys(d).length === 0) return "Change at least one detail first";
+  return "";
+}
+
+/** Only the fields that differ from the fabric as it is now. */
+export function changedFields(f: Fabric, next: FabricFields): Partial<FabricFields> {
+  const out: Partial<FabricFields> = {};
+  for (const k of REQUEST_FIELDS) {
+    const a = f[k];
+    const b = next[k];
+    if (typeof b === "string" ? b.trim() !== String(a) : b !== a) (out as Record<string, unknown>)[k] = typeof b === "string" ? b.trim() : b;
+  }
+  return out;
+}
+
+export const FIELD_LABELS: Record<keyof FabricFields, string> = {
+  name: "Fabric", colour: "Colour", nameAr: "Arabic fabric name", colourAr: "Arabic colour name", type: "Type", hex: "Swatch", qty: "Stock", unit: "Unit",
+};
+
 export type Order = {
   id: string;
   fabricId: string;
@@ -78,17 +122,28 @@ export function seedEntries(now: number): Entry[] {
     { id: "e3", kind: "used", fabricId: "f7", qty: 2, note: "", by: "u1", at: now - 30 * hour, status: "approved" },
   ];
 }
+export function seedRequests(now: number): FabricRequest[] {
+  return [
+    {
+      id: "r1", kind: "add", fabricId: null, by: "u2", at: now - 3 * hour, status: "waiting",
+      data: { name: "Organza", colour: "Blush", nameAr: "أورجانزا", colourAr: "وردي فاتح", type: "Silk", hex: "#e9c3c0", qty: 25, unit: "m" },
+    },
+  ];
+}
 export function seedOrders(now: number): Order[] {
   return [{ id: "o1", fabricId: "f4", qty: 40, at: now - 72 * hour, status: "open" }];
 }
 
 export const PERMISSIONS: [string, boolean, boolean][] = [
-  ["Record fabric used", true, true],
-  ["Record fabric received", true, true],
+  ["Record fabric used (admin approves)", true, true],
+  ["Record fabric received (admin approves)", true, true],
+  ["Suggest a new fabric (admin approves)", true, true],
+  ["Suggest changes to a fabric (admin approves)", true, true],
   ["See fabric names and swatches", true, true],
   ["See stock left", true, true],
   ["See costs and stock value", true, false],
-  ["Add, edit or delete fabrics", true, false],
+  ["Add, edit or delete fabrics directly", true, false],
+  ["Set reorder levels and suppliers", true, false],
   ["Approve or reject entries", true, false],
   ["Manage suppliers and orders", true, false],
   ["Invite or remove users", true, false],

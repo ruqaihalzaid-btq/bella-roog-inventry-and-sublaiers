@@ -11,6 +11,9 @@ Design for the boutique's fabric stock and supplier tracking.
 A Next.js app (static export). Switch between **Admin** and **User 1–3** at the top.
 
 - Input users record fabric used or received (English or Arabic) and see stock left.
+- Input users can also **suggest a new fabric** or **a change to a fabric** (name, colour, type,
+  swatch, stock). Nothing changes until the admin approves it on the Team page; when approving a
+  new fabric the admin picks its supplier and reorder level. Rejected suggestions change nothing.
 - The admin approves or rejects entries (approving updates stock), adds and edits fabrics,
   creates purchase orders and marks them received.
 - With the shared database connected, everyone signs in and sees the same live data.
@@ -31,6 +34,7 @@ To connect it:
    ~/.local/bin/gh variable set SUPABASE_ANON_KEY --repo ruqaihalzaid-btq/bella-roog-inventry-and-sublaiers
    ~/.local/bin/gh workflow run "Deploy website" --repo ruqaihalzaid-btq/bella-roog-inventry-and-sublaiers
    ```
+   If you already ran `schema.sql` before, run it again after updating: it is safe to rerun.
 5. Open the website and **create the first account: it becomes the admin**.
    Everyone after that waits until the admin taps **Give input access** on the Team page.
 
@@ -42,6 +46,7 @@ For local development put the same two values in `.env.local` as
 npm install
 npm run dev      # http://localhost:3000
 npm run build    # static site in out/
+npm run test:db  # checks the database rules on a real Postgres (no Supabase needed)
 ```
 
 Every push to `main` rebuilds and publishes the website (`.github/workflows/deploy.yml`, GitHub Pages).

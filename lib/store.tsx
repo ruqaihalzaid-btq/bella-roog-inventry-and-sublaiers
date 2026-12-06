@@ -2,11 +2,16 @@
 
 import { createContext, useCallback, useContext, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { FABRICS, PEOPLE, seedEntries, seedOrders, type Entry, type Fabric, type Order, type Person } from "./data";
+import {
+  FABRICS, PEOPLE, REQUEST_FIELDS, checkFields, seedEntries, seedOrders, seedRequests, unitFor,
+  type Entry, type Fabric, type FabricFields, type FabricRequest, type Order, type Person,
+} from "./data";
 import { fetchAll, remote } from "./remote";
 import { isShared, supabase } from "./supabase";
 
-type State = { fabrics: Fabric[]; entries: Entry[]; orders: Order[]; people: Person[]; userId: string; lang: "en" | "ar" };
+type State = {
+  fabrics: Fabric[]; entries: Entry[]; requests: FabricRequest[]; orders: Order[]; people: Person[]; userId: string; lang: "en" | "ar";
+};
 
 export type Action =
   | { type: "load"; state: Partial<State> }
@@ -20,15 +25,19 @@ export type Action =
   | { type: "createOrder"; fabricId: string; qty: number }
   | { type: "receiveOrder"; id: string }
   | { type: "setRole"; id: string; role: Person["role"] }
+  | { type: "requestFabric"; kind: "add" | "edit"; fabricId: string | null; data: Partial<FabricFields>; by: string }
+  | { type: "reviewRequest"; id: string; ok: boolean; supplierId?: string; reorder?: number }
   | { type: "reset" };
 
 const uid = () => Math.random().toString(36).slice(2, 9);
 
 function fresh(): State {
   const now = Date.now();
-  return { fabrics: FABRICS, entries: seedEntries(now), orders: seedOrders(now), people: PEOPLE, userId: "admin", lang: "en" };
+  return {
+    fabrics: FABRICS, entries: seedEntries(now), requests: seedRequests(now), orders: seedOrders(now), people: PEOPLE, userId: "admin", lang: "en",
+  };
 }
-const empty: State = { fabrics: [], entries: [], orders: [], people: [], userId: "", lang: "en" };
+const empty: State = { fabrics: [], entries: [], requests: [], orders: [], people: [], userId: "", lang: "en" };
 
 function addQty(fabrics: Fabric[], id: string, delta: number): Fabric[] {
   return fabrics.map((f) => (f.id === id ? { ...f, qty: Math.max(0, Math.round((f.qty + delta) * 10) / 10) } : f));
@@ -74,6 +83,37 @@ function reducer(s: State, a: Action): State {
     }
     case "setRole":
       return { ...s, people: s.people.map((p) => (p.id === a.id ? { ...p, role: a.role } : p)) };
+    case "requestFabric": {
+      if (checkFields(a.data, a.kind)) return s;
+      const r: FabricRequest = { id: uid(), kind: a.kind, fabricId: a.fabricId, data: a.data, by: a.by, at: Date.now(), status: "waiting" };
+      return { ...s, requests: [r, ...s.requests] };
+    }
+    case "reviewRequest": {
+      const r = s.requests.find((x) => x.id === a.id);
+      if (!r || r.status !== "waiting") return s;
+      const requests = s.requests.map((x) => (x.id === a.id ? { ...x, status: a.ok ? ("approved" as const) : ("rejected" as const) } : x));
+      if (!a.ok) return { ...s, requests };
+      if (r.kind === "add") {
+        const d = r.data;
+        const type = d.type ?? "Velvet";
+        const fabric: Fabric = {
+          id: uid(), name: (d.name ?? "").trim(), colour: (d.colour ?? "").trim(), nameAr: d.nameAr ?? "", colourAr: d.colourAr ?? "",
+          type, hex: d.hex ?? "#cccccc", qty: Math.max(0, d.qty ?? 0), reorder: Math.max(0, a.reorder ?? 10), unit: unitFor(type),
+          supplierId: a.supplierId ?? "s1",
+        };
+        return { ...s, requests, fabrics: [...s.fabrics, fabric] };
+      }
+      if (!s.fabrics.some((f) => f.id === r.fabricId)) return s;
+      const fabrics = s.fabrics.map((f) => {
+        if (f.id !== r.fabricId) return f;
+        const next = { ...f };
+        for (const k of REQUEST_FIELDS) if (r.data[k] !== undefined) (next as Record<string, unknown>)[k] = r.data[k];
+        next.qty = Math.max(0, next.qty);
+        next.unit = unitFor(next.type);
+        return next;
+      });
+      return { ...s, requests, fabrics };
+    }
     case "reset":
       return { ...fresh(), userId: s.userId, lang: s.lang };
   }
@@ -100,6 +140,13 @@ async function runRemote(a: Action) {
       return remote.receiveOrder(a.id);
     case "setRole":
       return remote.setRole(a.id, a.role);
+    case "requestFabric": {
+      const err = checkFields(a.data, a.kind);
+      if (err) throw new Error(err);
+      return remote.requestFabric(a.kind, a.fabricId, a.data);
+    }
+    case "reviewRequest":
+      return remote.reviewRequest(a.id, a.ok, a.supplierId, a.reorder);
   }
 }
 
@@ -114,7 +161,7 @@ type Auth = {
 
 type Ctx = { s: State; d: (a: Action) => void; auth: Auth; error: string; clearError: () => void; loaded: boolean };
 const C = createContext<Ctx | null>(null);
-const KEY = "bella-roog-inventory-v1";
+const KEY = "bella-roog-inventory-v2";
 const LANG_KEY = "bella-roog-lang";
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -194,6 +241,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       .on("postgres_changes", { event: "*", schema: "public", table: "fabrics" }, later)
       .on("postgres_changes", { event: "*", schema: "public", table: "entries" }, later)
       .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, later)
+      .on("postgres_changes", { event: "*", schema: "public", table: "fabric_requests" }, later)
       .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, later)
       .subscribe();
     const onFocus = () => refresh();

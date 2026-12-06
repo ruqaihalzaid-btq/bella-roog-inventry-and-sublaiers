@@ -51,7 +51,7 @@ function Shell() {
   if (!me) return <Loading />;
 
   const isAdmin = me.role === "admin";
-  const waiting = s.entries.filter((e) => e.status === "waiting").length;
+  const waiting = s.entries.filter((e) => e.status === "waiting").length + s.requests.filter((r) => r.status === "waiting").length;
   const openOrders = s.orders.filter((o) => o.status === "open").length;
   const pendingPeople = s.people.filter((p) => p.role === "pending").length;
 

@@ -1,4 +1,4 @@
-import type { Entry, Fabric, FabricType, Order, Person } from "./data";
+import type { Entry, Fabric, FabricFields, FabricRequest, FabricType, Order, Person } from "./data";
 import { supabase } from "./supabase";
 
 type Row = Record<string, unknown>;
@@ -13,6 +13,26 @@ const toFabric = (r: Row): Fabric => ({
 const toEntry = (r: Row): Entry => ({
   id: String(r.id), kind: r.kind === "received" ? "received" : "used", fabricId: String(r.fabric_id), qty: num(r.qty),
   note: String(r.note ?? ""), by: String(r.by), at: time(r.at), status: r.status as Entry["status"],
+});
+const REQ_KEYS: Record<keyof FabricFields, string> = {
+  name: "name", colour: "colour", nameAr: "name_ar", colourAr: "colour_ar", type: "type", hex: "hex", qty: "qty", unit: "unit",
+};
+function toDbData(d: Partial<FabricFields>) {
+  const out: Record<string, unknown> = {};
+  for (const [k, col] of Object.entries(REQ_KEYS)) {
+    const v = d[k as keyof FabricFields];
+    if (v !== undefined) out[col] = v;
+  }
+  return out;
+}
+function fromDbData(d: Row): Partial<FabricFields> {
+  const out: Record<string, unknown> = {};
+  for (const [k, col] of Object.entries(REQ_KEYS)) if (d[col] !== undefined && d[col] !== null) out[k] = k === "qty" ? num(d[col]) : String(d[col]);
+  return out as Partial<FabricFields>;
+}
+const toRequest = (r: Row): FabricRequest => ({
+  id: String(r.id), kind: r.kind === "add" ? "add" : "edit", fabricId: r.fabric_id ? String(r.fabric_id) : null,
+  data: fromDbData((r.data ?? {}) as Row), by: String(r.by), at: time(r.at), status: r.status as FabricRequest["status"],
 });
 const toOrder = (r: Row): Order => ({
   id: String(r.id), fabricId: String(r.fabric_id), qty: num(r.qty), at: time(r.at), status: r.status === "received" ? "received" : "open",
@@ -33,17 +53,19 @@ function check<T>(res: { data: T; error: { message: string } | null }): T {
 
 export async function fetchAll() {
   const c = db();
-  const [f, e, o, p] = await Promise.all([
+  const [f, e, o, p, r] = await Promise.all([
     c.from("fabrics").select("*").order("created_at"),
     c.from("entries").select("*").order("at", { ascending: false }).limit(200),
     c.from("orders").select("*").order("at", { ascending: false }).limit(100),
     c.from("profiles").select("*").order("created_at"),
+    c.from("fabric_requests").select("*").order("at", { ascending: false }).limit(200),
   ]);
   return {
     fabrics: (check(f) ?? []).map(toFabric),
     entries: (check(e) ?? []).map(toEntry),
     orders: (check(o) ?? []).map(toOrder),
     people: (check(p) ?? []).map(toPerson),
+    requests: (check(r) ?? []).map(toRequest),
   };
 }
 
@@ -64,5 +86,9 @@ export const remote = {
   deleteFabric: async (id: string) => check(await db().from("fabrics").delete().eq("id", id)),
   createOrder: async (fabricId: string, qty: number) => check(await db().from("orders").insert({ fabric_id: fabricId, qty })),
   receiveOrder: async (id: string) => check(await db().rpc("receive_order", { order_id: id })),
+  requestFabric: async (kind: "add" | "edit", fabricId: string | null, data: Partial<FabricFields>) =>
+    check(await db().from("fabric_requests").insert({ kind, fabric_id: fabricId, data: toDbData(data) })),
+  reviewRequest: async (id: string, ok: boolean, supplierId?: string, reorder?: number) =>
+    check(await db().rpc("review_request", { request_id: id, ok, supplier: supplierId ?? null, reorder_level: reorder ?? null })),
   setRole: async (id: string, role: Person["role"]) => check(await db().from("profiles").update({ role }).eq("id", id)),
 };

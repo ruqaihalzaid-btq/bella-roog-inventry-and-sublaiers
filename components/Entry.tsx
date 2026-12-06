@@ -1,13 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { fmtQty, fmtWhen, statusOf, type Person } from "@/lib/data";
+import {
+  FABRIC_TYPES, changedFields, checkFields, fmtQty, fmtWhen, statusOf, unitFor,
+  type Fabric, type FabricFields, type FabricType, type Person,
+} from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { Icon, Swatch } from "./ui";
+
+const TYPE_AR: Record<FabricType, string> = { Velvet: "مخمل", Silk: "حرير", Chiffon: "شيفون", Linen: "كتان", Lining: "بطانة", Thread: "خيوط" };
 
 const T = {
   en: {
     hello: "Hello,", badge: "Input only", title: "New entry", sub: "إدخال جديد",
+    tabRecord: "Record", tabAdd: "New fabric", tabEdit: "Edit fabric",
     used: "Fabric used", received: "Fabric received", which: "Which fabric",
     left: (n: string, u: string) => `${n} ${u} left`, none: "None left",
     ok: "In stock", low: "Running low", out: "Out of stock", order: "On order",
@@ -16,9 +22,22 @@ const T = {
     pickErr: "Choose a fabric", qtyErr: "Enter an amount above 0", tooMuch: (n: string, u: string) => `Only ${n} ${u} in stock`,
     saved: "Saved. Waiting for the admin to check it.", recent: "My recent entries", empty: "Your entries will show here.",
     waiting: "Waiting", approved: "Approved", rejected: "Rejected", m: "m", spools: "spools", other: "العربية",
+    fName: "Fabric", fNameEg: "e.g. Organza", fColour: "Colour name", fColourEg: "e.g. Blush", fNameAr: "Arabic fabric name (optional)",
+    fColourAr: "Arabic colour name (optional)", fType: "Type", fSwatch: "Swatch colour", fStock: (u: string) => `Stock now (${u})`,
+    fStockEdit: (u: string) => `Counted stock (${u})`,
+    send: "Send to admin for approval", sent: "Sent. The admin will check it.",
+    addHelp: "The admin approves new fabrics and sets the supplier and reorder level.",
+    editPick: "Which fabric needs changing?", editHelp: "Only what you change is sent. Nothing changes until the admin approves.",
+    cancel: "Choose another fabric", waitingEdit: "A change to this fabric is already waiting for the admin.",
+    reqAdd: "New fabric", reqEdit: "Change",
+    errs: {
+      "Fabric and colour names are needed": "Fabric and colour names are needed",
+      "Change at least one detail first": "Change at least one detail first",
+    } as Record<string, string>,
   },
   ar: {
     hello: "مرحباً،", badge: "إدخال فقط", title: "إدخال جديد", sub: "New entry",
+    tabRecord: "تسجيل", tabAdd: "قماش جديد", tabEdit: "تعديل قماش",
     used: "قماش مستخدم", received: "قماش مستلم", which: "أي قماش؟",
     left: (n: string, u: string) => `متبقي ${n} ${u}`, none: "نفد",
     ok: "متوفر", low: "كمية قليلة", out: "غير متوفر", order: "قيد الطلب",
@@ -27,49 +46,57 @@ const T = {
     pickErr: "اختاري القماش", qtyErr: "أدخلي كمية أكبر من صفر", tooMuch: (n: string, u: string) => `المتوفر ${n} ${u} فقط`,
     saved: "تم الحفظ، بانتظار مراجعة المسؤول.", recent: "إدخالاتي الأخيرة", empty: "ستظهر إدخالاتك هنا.",
     waiting: "بانتظار المراجعة", approved: "تمت الموافقة", rejected: "مرفوض", m: "م", spools: "بكرة", other: "English",
+    fName: "اسم القماش (بالإنجليزية)", fNameEg: "مثال: Organza", fColour: "اسم اللون (بالإنجليزية)", fColourEg: "مثال: Blush",
+    fNameAr: "اسم القماش بالعربية (اختياري)", fColourAr: "اسم اللون بالعربية (اختياري)", fType: "النوع", fSwatch: "لون العينة",
+    fStock: (u: string) => `الكمية الحالية (${u})`, fStockEdit: (u: string) => `الكمية بعد العد (${u})`,
+    send: "إرسال للمسؤول للموافقة", sent: "تم الإرسال، سيراجعه المسؤول.",
+    addHelp: "يوافق المسؤول على الأقمشة الجديدة ويحدد المورد وحد إعادة الطلب.",
+    editPick: "أي قماش يحتاج تعديل؟", editHelp: "يُرسل فقط ما تغيّرينه. لا يتغير شيء قبل موافقة المسؤول.",
+    cancel: "اختيار قماش آخر", waitingEdit: "يوجد تعديل على هذا القماش بانتظار المسؤول.",
+    reqAdd: "قماش جديد", reqEdit: "تعديل",
+    errs: {
+      "Fabric and colour names are needed": "اسم القماش واسم اللون مطلوبان",
+      "Change at least one detail first": "غيّري تفصيلاً واحداً على الأقل",
+      "Fabric name must be 1 to 60 characters": "اسم القماش من 1 إلى 60 حرفاً",
+      "Colour name must be 1 to 60 characters": "اسم اللون من 1 إلى 60 حرفاً",
+      "Stock must be 0 or more": "الكمية يجب أن تكون صفراً أو أكثر",
+      "Choose a swatch colour": "اختاري لون العينة",
+    } as Record<string, string>,
   },
 };
+type Tx = (typeof T)["en"];
+type Tab = "record" | "add" | "edit";
 
 export default function Entry({ me, notify }: { me: Person; notify: (m: string) => void }) {
   const { s, d } = useStore();
   const lang = s.lang;
-  const t = T[lang];
-  const [kind, setKind] = useState<"used" | "received">("used");
-  const [fabricId, setFabricId] = useState("");
-  const [qty, setQty] = useState("");
-  const [note, setNote] = useState("");
-  const [tried, setTried] = useState(false);
+  const t = T[lang] as Tx;
+  const [tab, setTab] = useState<Tab>("record");
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const i = setInterval(() => setNow(Date.now()), 60000);
     return () => clearInterval(i);
   }, []);
-  useEffect(() => {
-    setFabricId(""); setQty(""); setNote(""); setTried(false);
-  }, [me.id]);
+  useEffect(() => setTab("record"), [me.id]);
 
-  const f = s.fabrics.find((x) => x.id === fabricId);
   const unit = (u: "m" | "spools") => (u === "m" ? t.m : t.spools);
-  const n = Number(qty);
-  const err = !f ? t.pickErr : !(n > 0) ? t.qtyErr : kind === "used" && n > f.qty ? t.tooMuch(fmtQty(f.qty), unit(f.unit)) : "";
-  const mine = s.entries.filter((e) => e.by === me.id).slice(0, 5);
-  const label = (x: (typeof s.fabrics)[number]) =>
-    lang === "ar" && x.nameAr ? { a: x.colourAr, b: x.nameAr } : { a: x.colour, b: x.name };
+  const label = (x: Fabric) => (lang === "ar" && x.nameAr ? { a: x.colourAr || x.colour, b: x.nameAr } : { a: x.colour, b: x.name });
+  const statusPill = (st: "waiting" | "approved" | "rejected") => (
+    <span className={`pill ${st === "approved" ? "dark" : st === "rejected" ? "rejected" : ""}`} style={{ marginInlineStart: "auto" }}>
+      {t[st]}
+    </span>
+  );
+
+  // My entries and my requests together, newest first.
+  const recent = [
+    ...s.entries.filter((e) => e.by === me.id).map((e) => ({ at: e.at, key: e.id, e, r: null })),
+    ...s.requests.filter((r) => r.by === me.id).map((r) => ({ at: r.at, key: r.id, e: null, r })),
+  ]
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 6);
 
   return (
-    <form
-      className="entry"
-      dir={lang === "ar" ? "rtl" : "ltr"}
-      lang={lang}
-      onSubmit={(e) => {
-        e.preventDefault();
-        setTried(true);
-        if (err || !f) return;
-        d({ type: "saveEntry", entry: { kind, fabricId: f.id, qty: n, note: note.trim(), by: me.id } });
-        notify(t.saved);
-        setFabricId(""); setQty(""); setNote(""); setTried(false);
-      }}
-    >
+    <div className="entry" dir={lang === "ar" ? "rtl" : "ltr"} lang={lang}>
       <div className="hello">
         <div>
           <div style={{ fontSize: 13, color: "var(--muted)" }}>{t.hello}</div>
@@ -88,35 +115,119 @@ export default function Entry({ me, notify }: { me: Person; notify: (m: string) 
         <div className="ar" style={{ fontFamily: lang === "ar" ? "var(--ui)" : "var(--ar)" }}>{t.sub}</div>
       </div>
 
-      <div className="seg" role="group" aria-label={t.title}>
+      <div className="tabs" role="tablist" aria-label={t.title}>
+        {(["record", "add", "edit"] as Tab[]).map((k) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>
+            {k === "record" ? t.tabRecord : k === "add" ? t.tabAdd : t.tabEdit}
+          </button>
+        ))}
+      </div>
+
+      {tab === "record" && <Record me={me} t={t} unit={unit} label={label} notify={notify} />}
+      {tab === "add" && <FabricForm key="add" kind="add" me={me} t={t} lang={lang} notify={notify} onDone={() => setTab("record")} />}
+      {tab === "edit" && <EditFabric me={me} t={t} lang={lang} unit={unit} label={label} notify={notify} onDone={() => setTab("record")} />}
+
+      <section aria-label={t.recent} style={{ display: "grid", gap: 8 }}>
+        <h2 className="sec" style={lang === "ar" ? { fontFamily: "var(--ar)", fontSize: 22 } : { fontSize: 24 }}>{t.recent}</h2>
+        {recent.length === 0 && <div className="empty" style={{ padding: 12 }}>{t.empty}</div>}
+        {recent.map(({ key, e, r }) => {
+          if (e) {
+            const x = s.fabrics.find((y) => y.id === e.fabricId);
+            const l = x ? label(x) : { a: "—", b: "" };
+            return (
+              <div key={key} className="pick" style={{ cursor: "default" }}>
+                <Swatch hex={x?.hex ?? "#ccc"} small />
+                <span className="nm">
+                  <b>{e.kind === "used" ? t.used : t.received} · {l.a} · {fmtQty(e.qty)} {x ? unit(x.unit) : ""}</b>
+                  <span>{fmtWhen(e.at, now, lang)}{e.note ? ` · ${e.note}` : ""}</span>
+                </span>
+                {statusPill(e.status)}
+              </div>
+            );
+          }
+          const rq = r!;
+          const x = rq.fabricId ? s.fabrics.find((y) => y.id === rq.fabricId) : undefined;
+          const title =
+            rq.kind === "add"
+              ? `${t.reqAdd} · ${(lang === "ar" && rq.data.colourAr) || rq.data.colour} ${(lang === "ar" && rq.data.nameAr) || rq.data.name}`
+              : `${t.reqEdit} · ${x ? `${label(x).a} ${label(x).b}` : "—"}`;
+          return (
+            <div key={key} className="pick" style={{ cursor: "default" }}>
+              <Swatch hex={rq.data.hex ?? x?.hex ?? "#ccc"} small />
+              <span className="nm">
+                <b>{title}</b>
+                <span>{fmtWhen(rq.at, now, lang)}</span>
+              </span>
+              {statusPill(rq.status)}
+            </div>
+          );
+        })}
+      </section>
+    </div>
+  );
+}
+
+function FabricPicks({ t, unit, label, value, onPick }: {
+  t: Tx; unit: (u: "m" | "spools") => string; label: (x: Fabric) => { a: string; b: string }; value: string; onPick: (id: string) => void;
+}) {
+  const { s } = useStore();
+  return (
+    <div className="picks">
+      {s.fabrics.map((x) => {
+        const low = x.qty < x.reorder;
+        const l = label(x);
+        return (
+          <button type="button" key={x.id} className="pick" aria-pressed={value === x.id} onClick={() => onPick(x.id)}>
+            <Swatch hex={x.hex} />
+            <span className="nm">
+              <b>{l.a}</b>
+              <span>{l.b}</span>
+            </span>
+            <span className={low ? "left low" : "left"}>
+              <b>{x.qty <= 0 ? t.none : t.left(fmtQty(x.qty), unit(x.unit))}</b>
+              <span>{t[statusOf(x, s.orders)]}</span>
+            </span>
+            <span className="tick" aria-hidden="true"><Icon name="check" size={12} stroke={3} /></span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function Record({ me, t, unit, label, notify }: {
+  me: Person; t: Tx; unit: (u: "m" | "spools") => string; label: (x: Fabric) => { a: string; b: string }; notify: (m: string) => void;
+}) {
+  const { s, d } = useStore();
+  const [kind, setKind] = useState<"used" | "received">("used");
+  const [fabricId, setFabricId] = useState("");
+  const [qty, setQty] = useState("");
+  const [note, setNote] = useState("");
+  const [tried, setTried] = useState(false);
+  const f = s.fabrics.find((x) => x.id === fabricId);
+  const n = Number(qty);
+  const err = !f ? t.pickErr : !(n > 0) ? t.qtyErr : kind === "used" && n > f.qty ? t.tooMuch(fmtQty(f.qty), unit(f.unit)) : "";
+
+  return (
+    <form
+      style={{ display: "flex", flexDirection: "column", gap: 20 }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        setTried(true);
+        if (err || !f) return;
+        d({ type: "saveEntry", entry: { kind, fabricId: f.id, qty: n, note: note.trim(), by: me.id } });
+        notify(t.saved);
+        setFabricId(""); setQty(""); setNote(""); setTried(false);
+      }}
+    >
+      <div className="seg" role="group" aria-label={t.tabRecord}>
         <button type="button" aria-pressed={kind === "used"} onClick={() => setKind("used")}>{t.used}</button>
         <button type="button" aria-pressed={kind === "received"} onClick={() => setKind("received")}>{t.received}</button>
       </div>
-
       <div role="group" aria-label={t.which}>
         <span className="label">{t.which}</span>
-        <div className="picks">
-          {s.fabrics.map((x) => {
-            const low = x.qty < x.reorder;
-            const l = label(x);
-            return (
-              <button type="button" key={x.id} className="pick" aria-pressed={fabricId === x.id} onClick={() => setFabricId(x.id)}>
-                <Swatch hex={x.hex} />
-                <span className="nm">
-                  <b>{l.a}</b>
-                  <span>{l.b}</span>
-                </span>
-                <span className={low ? "left low" : "left"}>
-                  <b>{x.qty <= 0 ? t.none : t.left(fmtQty(x.qty), unit(x.unit))}</b>
-                  <span>{t[statusOf(x, s.orders)]}</span>
-                </span>
-                <span className="tick" aria-hidden="true"><Icon name="check" size={12} stroke={3} /></span>
-              </button>
-            );
-          })}
-        </div>
+        <FabricPicks t={t} unit={unit} label={label} value={fabricId} onPick={setFabricId} />
       </div>
-
       <label>
         <span className="label">{t.how(f ? unit(f.unit) : t.m)}</span>
         <input className="fld" type="number" inputMode="decimal" min="0" step="0.5" value={qty} onChange={(e) => setQty(e.target.value)} placeholder={t.eg} />
@@ -125,33 +236,128 @@ export default function Entry({ me, notify }: { me: Person; notify: (m: string) 
         <span className="label">{t.note}</span>
         <input className="fld" type="text" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.noteEg} maxLength={120} />
       </label>
-
       <div>
         <button className="btn" style={{ width: "100%", minHeight: 52, fontSize: 15 }}>{t.save}</button>
         {tried && err && <div className="err" role="alert">{err}</div>}
         <p style={{ margin: "10px 0 0", textAlign: "center", fontSize: 13, color: "var(--muted)" }}>{t.help}</p>
       </div>
+    </form>
+  );
+}
 
-      <section aria-label={t.recent} style={{ display: "grid", gap: 8 }}>
-        <h2 className="sec" style={lang === "ar" ? { fontFamily: "var(--ar)", fontSize: 22 } : { fontSize: 24 }}>{t.recent}</h2>
-        {mine.length === 0 && <div className="empty" style={{ padding: 12 }}>{t.empty}</div>}
-        {mine.map((e) => {
-          const x = s.fabrics.find((y) => y.id === e.fabricId);
-          const l = x ? label(x) : { a: "—", b: "" };
-          return (
-            <div key={e.id} className="pick" style={{ cursor: "default" }}>
-              <Swatch hex={x?.hex ?? "#ccc"} small />
-              <span className="nm">
-                <b>{e.kind === "used" ? t.used : t.received} · {l.a} · {fmtQty(e.qty)} {x ? unit(x.unit) : ""}</b>
-                <span>{fmtWhen(e.at, now, lang)}{e.note ? ` · ${e.note}` : ""}</span>
-              </span>
-              <span className={`pill ${e.status === "approved" ? "dark" : e.status === "rejected" ? "rejected" : ""}`} style={{ marginInlineStart: "auto" }}>
-                {t[e.status]}
-              </span>
-            </div>
-          );
-        })}
-      </section>
+function EditFabric({ me, t, lang, unit, label, notify, onDone }: {
+  me: Person; t: Tx; lang: "en" | "ar"; unit: (u: "m" | "spools") => string; label: (x: Fabric) => { a: string; b: string };
+  notify: (m: string) => void; onDone: () => void;
+}) {
+  const { s } = useStore();
+  const [fabricId, setFabricId] = useState("");
+  const f = s.fabrics.find((x) => x.id === fabricId);
+  if (!f) {
+    return (
+      <div role="group" aria-label={t.editPick}>
+        <span className="label">{t.editPick}</span>
+        <FabricPicks t={t} unit={unit} label={label} value="" onPick={setFabricId} />
+      </div>
+    );
+  }
+  const pending = s.requests.some((r) => r.fabricId === f.id && r.status === "waiting" && r.by === me.id);
+  return (
+    <div style={{ display: "grid", gap: 14 }}>
+      <div className="pick" style={{ cursor: "default" }}>
+        <Swatch hex={f.hex} />
+        <span className="nm">
+          <b>{label(f).a}</b>
+          <span>{label(f).b}</span>
+        </span>
+        <button type="button" className="btn ghost sm" style={{ marginInlineStart: "auto" }} onClick={() => setFabricId("")}>
+          {t.cancel}
+        </button>
+      </div>
+      {pending && <div className="note">{t.waitingEdit}</div>}
+      <FabricForm key={f.id} kind="edit" fabric={f} me={me} t={t} lang={lang} notify={notify} onDone={onDone} />
+    </div>
+  );
+}
+
+function FabricForm({ kind, fabric, me, t, lang, notify, onDone }: {
+  kind: "add" | "edit"; fabric?: Fabric; me: Person; t: Tx; lang: "en" | "ar"; notify: (m: string) => void; onDone: () => void;
+}) {
+  const { d } = useStore();
+  const [v, setV] = useState({
+    name: fabric?.name ?? "", colour: fabric?.colour ?? "", nameAr: fabric?.nameAr ?? "", colourAr: fabric?.colourAr ?? "",
+    type: (fabric?.type ?? "Velvet") as FabricType, hex: fabric?.hex ?? "#c9a7a0", qty: fabric ? String(fabric.qty) : "",
+  });
+  const [tried, setTried] = useState(false);
+  const unitWord = unitFor(v.type) === "m" ? t.m : t.spools;
+  const qtyNum = v.qty.trim() === "" ? (kind === "add" ? 0 : NaN) : Number(v.qty);
+  const full: FabricFields = {
+    name: v.name.trim(), colour: v.colour.trim(), nameAr: v.nameAr.trim(), colourAr: v.colourAr.trim(), type: v.type, hex: v.hex,
+    qty: qtyNum, unit: unitFor(v.type),
+  };
+  const data: Partial<FabricFields> = kind === "add" ? full : fabric ? changedFields(fabric, full) : {};
+  if (kind === "edit") delete data.unit; // follows the type
+  const raw = checkFields(data, kind);
+  const err = raw ? t.errs[raw] ?? raw : "";
+  const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value });
+
+  return (
+    <form
+      style={{ display: "grid", gap: 14 }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        setTried(true);
+        if (err) return;
+        d({ type: "requestFabric", kind, fabricId: fabric?.id ?? null, data, by: me.id });
+        notify(t.sent);
+        onDone();
+      }}
+    >
+      <label>
+        <span className="label">{t.fName}</span>
+        <input className="fld" dir="ltr" value={v.name} onChange={set("name")} placeholder={t.fNameEg} maxLength={60} />
+      </label>
+      <label>
+        <span className="label">{t.fColour}</span>
+        <input className="fld" dir="ltr" value={v.colour} onChange={set("colour")} placeholder={t.fColourEg} maxLength={60} />
+      </label>
+      <div className="row2">
+        <label>
+          <span className="label">{t.fNameAr}</span>
+          <input className="fld" dir="rtl" lang="ar" value={v.nameAr} onChange={set("nameAr")} maxLength={60} />
+        </label>
+        <label>
+          <span className="label">{t.fColourAr}</span>
+          <input className="fld" dir="rtl" lang="ar" value={v.colourAr} onChange={set("colourAr")} maxLength={60} />
+        </label>
+      </div>
+      <div role="group" aria-label={t.fType}>
+        <span className="label">{t.fType}</span>
+        <div className="chips wrap">
+          {FABRIC_TYPES.map((ty) => (
+            <button key={ty} type="button" className="chip" aria-pressed={v.type === ty} onClick={() => setV({ ...v, type: ty })}>
+              {lang === "ar" ? TYPE_AR[ty] : ty}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="row2">
+        <label>
+          <span className="label">{t.fSwatch}</span>
+          <span className="swatch-in">
+            <input type="color" value={v.hex} onChange={set("hex")} aria-label={t.fSwatch} />
+            <Swatch hex={v.hex} small />
+          </span>
+        </label>
+        <label>
+          <span className="label">{kind === "add" ? t.fStock(unitWord) : t.fStockEdit(unitWord)}</span>
+          <input className="fld" type="number" inputMode="decimal" min="0" step="0.5" value={v.qty} onChange={set("qty")} placeholder="0" />
+        </label>
+      </div>
+      <div>
+        <button className="btn" style={{ width: "100%", minHeight: 52, fontSize: 15 }}>{t.send}</button>
+        {tried && err && <div className="err" role="alert">{err}</div>}
+        <p style={{ margin: "10px 0 0", textAlign: "center", fontSize: 13, color: "var(--muted)" }}>{kind === "add" ? t.addHelp : t.editHelp}</p>
+      </div>
     </form>
   );
 }

@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build && node scripts/relative-paths.mjs",
-    "start": "npx serve out"
+    "start": "npx serve out",
+    "test:db": "node --test tests/db.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
@@ -14,6 +15,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "typescript": "^7.0.2"

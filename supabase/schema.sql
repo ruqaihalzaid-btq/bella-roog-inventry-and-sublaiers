@@ -46,6 +46,18 @@ create table if not exists public.orders (
   status text not null default 'open' check (status in ('open', 'received'))
 );
 
+-- Suggested new fabrics and suggested changes, waiting for the admin.
+create table if not exists public.fabric_requests (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null check (kind in ('add', 'edit')),
+  fabric_id uuid references public.fabrics on delete cascade,
+  data jsonb not null default '{}'::jsonb check (jsonb_typeof(data) = 'object' and length(data::text) <= 2000),
+  by uuid not null default auth.uid() references public.profiles on delete cascade,
+  at timestamptz not null default now(),
+  status text not null default 'waiting' check (status in ('waiting', 'approved', 'rejected')),
+  check ((kind = 'add' and fabric_id is null) or (kind = 'edit' and fabric_id is not null))
+);
+
 -- Role helpers -------------------------------------------------------------------
 create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = public as $$
@@ -82,6 +94,7 @@ alter table public.profiles enable row level security;
 alter table public.fabrics enable row level security;
 alter table public.entries enable row level security;
 alter table public.orders enable row level security;
+alter table public.fabric_requests enable row level security;
 
 drop policy if exists "see own profile or admin sees all" on public.profiles;
 create policy "see own profile or admin sees all" on public.profiles
@@ -108,6 +121,13 @@ create policy "own entries or admin sees all" on public.entries
   for select using (by = auth.uid() or public.is_admin());
 drop policy if exists "members add waiting entries" on public.entries;
 create policy "members add waiting entries" on public.entries
+  for insert with check (public.is_member() and by = auth.uid() and status = 'waiting');
+
+drop policy if exists "own requests or admin sees all" on public.fabric_requests;
+create policy "own requests or admin sees all" on public.fabric_requests
+  for select using (by = auth.uid() or public.is_admin());
+drop policy if exists "members add waiting requests" on public.fabric_requests;
+create policy "members add waiting requests" on public.fabric_requests
   for insert with check (public.is_member() and by = auth.uid() and status = 'waiting');
 
 drop policy if exists "admin sees orders" on public.orders;
@@ -158,9 +178,73 @@ begin
 end;
 $$;
 
-revoke execute on function public.review_entry(uuid, boolean) from anon;
-revoke execute on function public.admin_entry(text, uuid, numeric) from anon;
-revoke execute on function public.receive_order(uuid) from anon;
+-- Approve or reject a suggested fabric or change. Only known fields are used, and they are checked here.
+create or replace function public.review_request(request_id uuid, ok boolean, supplier text default null, reorder_level numeric default null)
+returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  r fabric_requests;
+  d jsonb;
+  t text;
+  q numeric;
+begin
+  if not is_admin() then raise exception 'Only the admin can check requests'; end if;
+  select * into r from fabric_requests where id = request_id and status = 'waiting' for update;
+  if not found then raise exception 'This request was already checked'; end if;
+
+  if not ok then
+    update fabric_requests set status = 'rejected' where id = request_id;
+    return;
+  end if;
+
+  d := r.data;
+  t := d ->> 'type';
+  if t is not null and t not in ('Velvet', 'Silk', 'Chiffon', 'Linen', 'Lining', 'Thread') then raise exception 'Unknown fabric type'; end if;
+  if d ? 'hex' and (d ->> 'hex') !~ '^#[0-9a-fA-F]{6}$' then raise exception 'Swatch colour is not valid'; end if;
+  if d ? 'qty' then
+    begin q := (d ->> 'qty')::numeric; exception when others then raise exception 'Stock is not a number'; end;
+    if q < 0 then raise exception 'Stock must be 0 or more'; end if;
+  end if;
+  if d ? 'name' and length(btrim(d ->> 'name')) not between 1 and 60 then raise exception 'Fabric name must be 1 to 60 characters'; end if;
+  if d ? 'colour' and length(btrim(d ->> 'colour')) not between 1 and 60 then raise exception 'Colour name must be 1 to 60 characters'; end if;
+
+  if r.kind = 'add' then
+    if coalesce(btrim(d ->> 'name'), '') = '' or coalesce(btrim(d ->> 'colour'), '') = '' then
+      raise exception 'Fabric and colour names are needed';
+    end if;
+    insert into fabrics (name, colour, name_ar, colour_ar, type, hex, qty, reorder, unit, supplier_id)
+    values (
+      btrim(d ->> 'name'), btrim(d ->> 'colour'), coalesce(d ->> 'name_ar', ''), coalesce(d ->> 'colour_ar', ''),
+      coalesce(t, 'Velvet'), coalesce(d ->> 'hex', '#cccccc'), coalesce(q, 0), greatest(0, coalesce(reorder_level, 10)),
+      case when coalesce(t, 'Velvet') = 'Thread' then 'spools' else 'm' end, coalesce(supplier, 's1')
+    );
+  else
+    if not exists (select 1 from fabrics where id = r.fabric_id) then raise exception 'That fabric was removed'; end if;
+    update fabrics set
+      name = coalesce(btrim(d ->> 'name'), name),
+      colour = coalesce(btrim(d ->> 'colour'), colour),
+      name_ar = coalesce(d ->> 'name_ar', name_ar),
+      colour_ar = coalesce(d ->> 'colour_ar', colour_ar),
+      type = coalesce(t, type),
+      hex = coalesce(d ->> 'hex', hex),
+      qty = coalesce(q, qty),
+      unit = case when coalesce(t, type) = 'Thread' then 'spools' else 'm' end
+    where id = r.fabric_id;
+  end if;
+
+  update fabric_requests set status = 'approved' where id = request_id;
+end;
+$$;
+
+-- Only signed-in people may call these (each one also checks for the admin).
+revoke execute on function public.review_request(uuid, boolean, text, numeric) from public, anon;
+revoke execute on function public.review_entry(uuid, boolean) from public, anon;
+revoke execute on function public.admin_entry(text, uuid, numeric) from public, anon;
+revoke execute on function public.receive_order(uuid) from public, anon;
+grant execute on function public.review_request(uuid, boolean, text, numeric) to authenticated;
+grant execute on function public.review_entry(uuid, boolean) to authenticated;
+grant execute on function public.admin_entry(text, uuid, numeric) to authenticated;
+grant execute on function public.receive_order(uuid) to authenticated;
 
 -- Live updates so every phone sees changes straight away -----------------------------------
 do $$
@@ -169,6 +253,7 @@ begin
   begin alter publication supabase_realtime add table public.entries; exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.orders; exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.profiles; exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.fabric_requests; exception when duplicate_object then null; end;
 end $$;
 
 -- Starting fabrics (only added when the table is empty) ----------------------------------------

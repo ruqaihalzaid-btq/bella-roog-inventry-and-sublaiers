@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PERMISSIONS, fmtQty, fmtWhen } from "@/lib/data";
+import { FIELD_LABELS, PERMISSIONS, SUPPLIERS, fmtQty, fmtWhen, type FabricFields, type FabricRequest } from "@/lib/data";
 import { useStore } from "@/lib/store";
-import { Icon, Swatch } from "./ui";
+import { Dialog, Icon, Swatch } from "./ui";
 
 export default function Team({ notify }: { notify: (m: string) => void }) {
   const { s, d, auth } = useStore();
@@ -11,6 +11,7 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
   const [removing, setRemoving] = useState("");
   const [now, setNow] = useState(() => Date.now());
   const [sure, setSure] = useState(false);
+  const [approving, setApproving] = useState<FabricRequest | null>(null);
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 60000);
     return () => clearInterval(t);
@@ -18,19 +19,94 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
 
   const admins = new Set(s.people.filter((p) => p.role === "admin").map((p) => p.id));
   const fromUsers = s.entries.filter((e) => !admins.has(e.by));
-  const waiting = fromUsers.filter((e) => e.status === "waiting");
-  const reviewed = fromUsers.filter((e) => e.status !== "waiting").slice(0, 6);
+  const reqs = s.requests.filter((r) => !admins.has(r.by));
+  // Entries and fabric requests share one queue, oldest waiting first.
+  type Item = { at: number; id: string; kind: "entry" | "request"; status: string };
+  const items: Item[] = [
+    ...fromUsers.map((e) => ({ at: e.at, id: e.id, kind: "entry" as const, status: e.status })),
+    ...reqs.map((r) => ({ at: r.at, id: r.id, kind: "request" as const, status: r.status })),
+  ];
+  const waiting = items.filter((x) => x.status === "waiting").sort((a, b) => a.at - b.at);
+  const reviewed = items.filter((x) => x.status !== "waiting").sort((a, b) => b.at - a.at).slice(0, 6);
   const lastSeen = (id: string) => {
-    const e = s.entries.find((x) => x.by === id);
-    return e ? `Last entry ${fmtWhen(e.at, now).toLowerCase()}` : "No entries yet";
+    const at = Math.max(0, ...s.entries.filter((x) => x.by === id).map((x) => x.at), ...s.requests.filter((x) => x.by === id).map((x) => x.at));
+    return at ? `Last entry ${fmtWhen(at, now).toLowerCase()}` : "No entries yet";
+  };
+  const row = (it: Item) => (it.kind === "entry" ? entryRow(it.id) : requestRow(it.id));
+
+  const show = (k: keyof FabricFields, v: unknown, unit: string) =>
+    k === "qty" ? `${fmtQty(Number(v))} ${unit}` : k === "hex" ? String(v).toUpperCase() : String(v || "—");
+
+  const requestRow = (id: string) => {
+    const r = s.requests.find((x) => x.id === id)!;
+    const f = r.fabricId ? s.fabrics.find((x) => x.id === r.fabricId) : undefined;
+    const who = s.people.find((p) => p.id === r.by);
+    const gone = r.kind === "edit" && !f;
+    const unit = r.data.type === "Thread" || (!r.data.type && f?.unit === "spools") ? "spools" : "m";
+    const changes = (Object.keys(r.data) as (keyof FabricFields)[]).filter((k) => k !== "unit");
+    return (
+      <div className="list-row" key={id}>
+        <Swatch hex={r.data.hex ?? f?.hex ?? "#ccc"} small />
+        <div className="what">
+          <b>
+            {r.kind === "add"
+              ? `New fabric: ${r.data.name} · ${r.data.colour} — ${fmtQty(r.data.qty ?? 0)} ${unit}`
+              : gone
+                ? "Change to a removed fabric"
+                : `Change to ${f!.name} · ${f!.colour}`}
+          </b>
+          <span>
+            {who?.name} · {fmtWhen(r.at, now)}
+            {r.kind === "add" && r.data.type ? ` · ${r.data.type}` : ""}
+            {r.kind === "add" && (r.data.nameAr || r.data.colourAr) ? ` · ${r.data.nameAr ?? ""} ${r.data.colourAr ?? ""}` : ""}
+          </span>
+          {r.kind === "edit" && f && (
+            <div className="diff">
+              {changes.map((k) => (
+                <span key={k}>
+                  {FIELD_LABELS[k]}:{" "}
+                  {r.status === "waiting" && (
+                    <>
+                      <s>{show(k, f[k], f.unit)}</s> →{" "}
+                    </>
+                  )}
+                  <b>{show(k, r.data[k], unit)}</b>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+        <span className="pill">{r.kind === "add" ? "New fabric" : "Change"}</span>
+        {r.status === "waiting" ? (
+          <div className="acts">
+            <button className="btn ghost sm" onClick={() => { d({ type: "reviewRequest", id: r.id, ok: false }); notify("Request rejected"); }}>
+              Reject
+            </button>
+            <button
+              className="btn sm"
+              disabled={gone}
+              onClick={() => {
+                if (r.kind === "add") return setApproving(r);
+                d({ type: "reviewRequest", id: r.id, ok: true });
+                notify("Approved, fabric updated");
+              }}
+            >
+              Approve
+            </button>
+          </div>
+        ) : (
+          <span className={`pill ${r.status === "rejected" ? "rejected" : ""}`}>{r.status === "approved" ? "Approved" : "Rejected"}</span>
+        )}
+      </div>
+    );
   };
 
-  const EntryRow = ({ id }: { id: string }) => {
+  const entryRow = (id: string) => {
     const e = s.entries.find((x) => x.id === id)!;
     const f = s.fabrics.find((x) => x.id === e.fabricId);
     const who = s.people.find((p) => p.id === e.by);
     return (
-      <div className="list-row">
+      <div className="list-row" key={id}>
         <Swatch hex={f?.hex ?? "#ccc"} small />
         <div className="what">
           <b>
@@ -73,16 +149,20 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
 
       <section className="panel" aria-label="Entries to review">
         <div className="panel-h">
-          <h2 className="sec">Entries to check</h2>
+          <h2 className="sec">Waiting for your approval</h2>
           <span className="eyebrow">{waiting.length ? `${waiting.length} waiting` : "All checked"}</span>
         </div>
-        {waiting.length ? waiting.map((e) => <EntryRow key={e.id} id={e.id} />) : <div className="empty">Nothing waiting. New entries from input users show up here.</div>}
+        {waiting.length ? (
+          waiting.map(row)
+        ) : (
+          <div className="empty">Nothing waiting. Entries, new fabrics and fabric changes from input users show up here.</div>
+        )}
         {reviewed.length > 0 && (
           <>
             <div className="panel-h" style={{ borderTop: "1px solid var(--line)" }}>
               <span className="eyebrow">Recently checked</span>
             </div>
-            {reviewed.map((e) => <EntryRow key={e.id} id={e.id} />)}
+            {reviewed.map(row)}
           </>
         )}
       </section>
@@ -128,7 +208,7 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
               {p.role === "admin"
                 ? "Full access: stock, costs, suppliers, orders and team."
                 : p.role === "input"
-                  ? "Records fabric used and received, and sees stock left."
+                  ? "Records fabric used and received, suggests new fabrics and changes, and sees stock left."
                   : "Can't see or record anything until you give access."}
             </div>
             {auth.shared && p.role === "pending" && (
@@ -190,6 +270,53 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
           {sure ? "Tap again to reset all stock and entries" : "Reset sample data"}
         </button>
       </div>}
+      {approving && (
+        <ApproveNew
+          r={approving}
+          onClose={() => setApproving(null)}
+          onApprove={(supplierId, reorder) => {
+            d({ type: "reviewRequest", id: approving.id, ok: true, supplierId, reorder });
+            notify(`${approving.data.colour} ${approving.data.name?.toLowerCase()} added to inventory`);
+            setApproving(null);
+          }}
+        />
+      )}
     </>
+  );
+}
+
+function ApproveNew({ r, onClose, onApprove }: { r: FabricRequest; onClose: () => void; onApprove: (supplierId: string, reorder: number) => void }) {
+  const [supplierId, setSupplierId] = useState(SUPPLIERS[0].id);
+  const [reorder, setReorder] = useState("10");
+  const ok = Number(reorder) >= 0 && reorder.trim() !== "";
+  return (
+    <Dialog title={`Add ${r.data.colour} ${r.data.name?.toLowerCase()}`} onClose={onClose}>
+      <form
+        style={{ display: "grid", gap: 14 }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ok) onApprove(supplierId, Number(reorder));
+        }}
+      >
+        <div role="group" aria-label="Supplier">
+          <span className="label">Supplier</span>
+          <div className="chips wrap">
+            {SUPPLIERS.map((x) => (
+              <button key={x.id} type="button" className="chip" aria-pressed={supplierId === x.id} onClick={() => setSupplierId(x.id)}>
+                {x.name}
+              </button>
+            ))}
+          </div>
+        </div>
+        <label>
+          <span className="label">Reorder when stock falls below ({r.data.type === "Thread" ? "spools" : "m"})</span>
+          <input className="fld" type="number" min="0" step="1" inputMode="numeric" value={reorder} onChange={(e) => setReorder(e.target.value)} />
+        </label>
+        <div className="row2">
+          <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
+          <button className="btn" disabled={!ok}>Approve and add</button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
