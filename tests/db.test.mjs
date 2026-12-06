@@ -234,3 +234,83 @@ test("only the admin can set a new password for someone", async () => {
   await fails("anon", "select set_password($1, 'hacked-123')", [ids.u2], /permission denied/);
   assert.equal(await pass("u2", "new-pass-123"), true, "unchanged after refused attempts");
 });
+
+test("each branch only sees its own stock", async () => {
+  await as("admin", "insert into fabrics (branch, name, colour, type, qty, reorder) values ('bh', 'Velvet', 'Bahrain Pearl', 'Velvet', 15, 5)");
+  await as("admin", "update profiles set branch = 'bh' where id = $1", [ids.u2]);
+  const kw = await rows("u1", "select branch from fabrics");
+  const bh = await rows("u2", "select colour, branch from fabrics");
+  assert.ok(kw.length > 0 && kw.every((f) => f.branch === "kw"), "Kuwait user sees only Kuwait fabrics");
+  assert.deepEqual(bh, [{ colour: "Bahrain Pearl", branch: "bh" }], "Bahrain user sees only Bahrain fabrics");
+  const all = await rows("admin", "select distinct branch from fabrics order by branch");
+  assert.deepEqual(all.map((r) => r.branch), ["bh", "kw"], "admin sees both");
+});
+
+test("users cannot record or suggest changes for the other branch", async () => {
+  const bhPearl = await fabric("Bahrain Pearl");
+  const ruby = await fabric("Ruby");
+  await fails("u1", "insert into entries (kind, fabric_id, qty) values ('used', $1, 1)", [bhPearl.id], /row-level security/);
+  await fails("u1", "insert into fabric_requests (kind, fabric_id, data) values ('edit', $1, '{\"qty\":1}')", [bhPearl.id], /row-level security/);
+  await fails("u2", "insert into entries (kind, fabric_id, qty) values ('used', $1, 1)", [ruby.id], /row-level security/);
+  await as("u2", "insert into entries (kind, fabric_id, qty) values ('used', $1, 2)", [bhPearl.id]);
+  assert.equal((await rows("admin", "select * from entries where fabric_id = $1 and status = 'waiting'", [bhPearl.id])).length, 1);
+});
+
+test("a new fabric suggested in Bahrain is added to Bahrain", async () => {
+  await as("u2", "insert into fabric_requests (kind, data) values ('add', $1)", [{ name: "Tulle", colour: "Manama Blue", type: "Lining", qty: 9 }]);
+  const [r] = await rows("admin", "select id from fabric_requests where data ->> 'colour' = 'Manama Blue'");
+  await as("admin", "select review_request($1, true)", [r.id]);
+  assert.equal((await fabric("Manama Blue")).branch, "bh");
+  assert.ok((await rows("u2", "select colour from fabrics")).some((f) => f.colour === "Manama Blue"));
+  assert.ok(!(await rows("u1", "select colour from fabrics")).some((f) => f.colour === "Manama Blue"));
+});
+
+test("sales are recorded in the person's own branch and currency", async () => {
+  await as("u1", "insert into sales (branch, amount, note) values ('kw', 45.250, 'Invoice 1001')");
+  await as("u2", "insert into sales (branch, amount) values ('bh', 38.5)");
+  await fails("u1", "insert into sales (branch, amount) values ('bh', 10)", [], /row-level security/);
+  await fails("u2", "insert into sales (branch, amount) values ('kw', 10)", [], /row-level security/);
+  await fails("u1", "insert into sales (branch, amount, by) values ('kw', 10, $1)", [ids.u2], /row-level security/);
+  await fails("u1", "insert into sales (branch, amount) values ('kw', 0)", [], /check constraint/);
+  await fails("u1", "insert into sales (branch, amount) values ('kw', -5)", [], /check constraint/);
+  await fails("u1", "insert into sales (branch, amount) values ('kw', 2000000)", [], /check constraint/);
+  await fails("stranger", "insert into sales (branch, amount) values ('kw', 10)", [], /row-level security/);
+  await fails("anon", "insert into sales (branch, amount) values ('kw', 10)", [], /row-level security|permission denied/);
+  await as("admin", "insert into sales (branch, amount, note) values ('bh', 12.125, 'Admin sale')");
+  const mine = await rows("u1", "select amount::text, branch from sales");
+  assert.deepEqual(mine, [{ amount: "45.250", branch: "kw" }], "users see only their own sales");
+  const totals = await rows("admin", "select branch, sum(amount)::text as total from sales group by branch order by branch");
+  assert.deepEqual(totals, [{ branch: "bh", total: "50.625" }, { branch: "kw", total: "45.250" }], "admin totals per branch, never mixed");
+});
+
+test("only the admin can remove a sale; nobody can change one", async () => {
+  const [s] = await rows("u1", "select id from sales");
+  await as("u1", "delete from sales where id = $1", [s.id]);
+  await as("u1", "update sales set amount = 1 where id = $1", [s.id]);
+  assert.equal((await rows(null, "select amount::text from sales where id = $1", [s.id]))[0].amount, "45.250");
+  await as("admin", "delete from sales where id = $1", [s.id]);
+  assert.equal((await rows(null, "select * from sales where id = $1", [s.id])).length, 0);
+});
+
+test("moving someone to the other branch changes what they see straight away", async () => {
+  await as("admin", "update profiles set branch = 'kw' where id = $1", [ids.u2]);
+  assert.ok((await rows("u2", "select branch from fabrics")).every((f) => f.branch === "kw"));
+  await fails("u2", "update profiles set branch = 'bh' where id = $1", [ids.u2], /x^/).catch(() => {});
+  await as("u2", "update profiles set branch = 'bh' where id = $1", [ids.u2]);
+  assert.equal((await rows(null, "select branch from profiles where id = $1", [ids.u2]))[0].branch, "kw", "users cannot move themselves");
+});
+
+test("supplier prices are admin only; sale prices are seen by that branch", async () => {
+  const ruby = await fabric("Ruby");
+  await as("admin", "update fabrics set price = 12.500 where id = $1", [ruby.id]);
+  await as("admin", "insert into fabric_costs (fabric_id, cost) values ($1, 7.250) on conflict (fabric_id) do update set cost = excluded.cost", [ruby.id]);
+  assert.equal((await rows("admin", "select cost::text from fabric_costs where fabric_id = $1", [ruby.id]))[0].cost, "7.250");
+  assert.equal((await rows("u1", "select price::text from fabrics where id = $1", [ruby.id]))[0].price, "12.500", "staff see the sale price");
+  assert.equal((await rows("u1", "select * from fabric_costs")).length, 0, "staff never see supplier prices");
+  await as("u1", "update fabrics set price = 1 where id = $1", [ruby.id]);
+  await as("u1", "update fabric_costs set cost = 1 where fabric_id = $1", [ruby.id]);
+  await fails("u1", "insert into fabric_costs (fabric_id, cost) values ($1, 1)", [(await fabric("Emerald")).id], /row-level security/);
+  assert.equal((await rows(null, "select price::text from fabrics where id = $1", [ruby.id]))[0].price, "12.500");
+  assert.equal((await rows(null, "select cost::text from fabric_costs where fabric_id = $1", [ruby.id]))[0].cost, "7.250");
+  await fails("admin", "update fabrics set price = -1 where id = $1", [ruby.id], /check constraint/);
+});

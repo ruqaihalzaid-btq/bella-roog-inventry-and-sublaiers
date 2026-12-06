@@ -14,6 +14,9 @@ const paths: Record<string, ReactNode> = {
   search: (<><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></>),
   check: <path d="M5 12l5 5 9-10" />,
   pen: <path d="M4 20h4L19 9l-4-4L4 16v4z" />,
+  tag: (<><path d="M3 12.5V4h8.5L21 13.5 13.5 21 3 12.5z" /><circle cx="7.6" cy="8" r="1.4" /></>),
+  sales: (<><ellipse cx="12" cy="6" rx="7" ry="2.8" /><path d="M5 6v6c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6" /><path d="M5 12v6c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-6" /></>),
+  trash: (<><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></>),
   phone: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z" />,
 };
 
@@ -65,5 +68,16 @@ export function Toast({ msg, onDone, bad }: { msg: string; onDone: () => void; b
     <div className={bad ? "toast bad" : "toast"} role={bad ? "alert" : "status"}>
       {msg}
     </div>
+  );
+}
+
+/** A price with a tag icon: "sale" in ink, "supplier" in muted text. */
+export function Price({ kind, text }: { kind: "sale" | "supplier"; text: string }) {
+  return (
+    <span className={`price ${kind}`}>
+      <Icon name="tag" size={14} stroke={1.8} />
+      <span className="sr">{kind === "sale" ? "Sale price" : "Supplier price"}</span>
+      {text}
+    </span>
   );
 }

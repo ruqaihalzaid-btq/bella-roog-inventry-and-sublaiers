@@ -1,16 +1,19 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import {
-  FABRICS, PEOPLE, REQUEST_FIELDS, checkFields, seedEntries, seedOrders, seedRequests, unitFor,
-  type Entry, type Fabric, type FabricFields, type FabricRequest, type Order, type Person,
+  FABRICS, PEOPLE, REQUEST_FIELDS, checkFields, checkMoney, seedEntries, seedOrders, seedRequests, seedSales, unitFor,
+  type Branch, type Entry, type Fabric, type FabricFields, type FabricRequest, type Order, type Person, type Sale,
 } from "./data";
 import { fetchAll, remote } from "./remote";
 import { isShared, supabase } from "./supabase";
 
 type State = {
-  fabrics: Fabric[]; entries: Entry[]; requests: FabricRequest[]; orders: Order[]; people: Person[]; userId: string; lang: "en" | "ar";
+  fabrics: Fabric[]; entries: Entry[]; requests: FabricRequest[]; orders: Order[]; people: Person[]; sales: Sale[];
+  userId: string; lang: "en" | "ar";
+  /** The branch the admin is looking at. Input users always see their own branch. */
+  branch: Branch;
 };
 
 export type Action =
@@ -20,13 +23,17 @@ export type Action =
   | { type: "saveEntry"; entry: Omit<Entry, "id" | "at" | "status">; approved?: boolean }
   | { type: "review"; id: string; ok: boolean }
   | { type: "addFabric"; fabric: Omit<Fabric, "id"> }
-  | { type: "editFabric"; id: string; qty: number; reorder: number }
+  | { type: "editFabric"; id: string; qty: number; reorder: number; price: number; cost: number }
   | { type: "deleteFabric"; id: string }
   | { type: "createOrder"; fabricId: string; qty: number }
   | { type: "receiveOrder"; id: string }
   | { type: "setRole"; id: string; role: Person["role"] }
   | { type: "requestFabric"; kind: "add" | "edit"; fabricId: string | null; data: Partial<FabricFields>; by: string }
   | { type: "reviewRequest"; id: string; ok: boolean; supplierId?: string; reorder?: number }
+  | { type: "addSale"; sale: Omit<Sale, "id" | "at"> }
+  | { type: "deleteSale"; id: string }
+  | { type: "viewBranch"; branch: Branch }
+  | { type: "setPersonBranch"; id: string; branch: Branch }
   | { type: "reset" };
 
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -34,10 +41,11 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 function fresh(): State {
   const now = Date.now();
   return {
-    fabrics: FABRICS, entries: seedEntries(now), requests: seedRequests(now), orders: seedOrders(now), people: PEOPLE, userId: "admin", lang: "en",
+    fabrics: FABRICS, entries: seedEntries(now), requests: seedRequests(now), orders: seedOrders(now), people: PEOPLE, sales: seedSales(now),
+    userId: "admin", lang: "en", branch: "kw",
   };
 }
-const empty: State = { fabrics: [], entries: [], requests: [], orders: [], people: [], userId: "", lang: "en" };
+const empty: State = { fabrics: [], entries: [], requests: [], orders: [], people: [], sales: [], userId: "", lang: "en", branch: "kw" };
 
 function addQty(fabrics: Fabric[], id: string, delta: number): Fabric[] {
   return fabrics.map((f) => (f.id === id ? { ...f, qty: Math.max(0, Math.round((f.qty + delta) * 10) / 10) } : f));
@@ -67,7 +75,7 @@ function reducer(s: State, a: Action): State {
     case "addFabric":
       return { ...s, fabrics: [...s.fabrics, { ...a.fabric, id: uid() }] };
     case "editFabric":
-      return { ...s, fabrics: s.fabrics.map((f) => (f.id === a.id ? { ...f, qty: a.qty, reorder: a.reorder } : f)) };
+      return { ...s, fabrics: s.fabrics.map((f) => (f.id === a.id ? { ...f, qty: a.qty, reorder: a.reorder, price: a.price, cost: a.cost } : f)) };
     case "deleteFabric":
       return { ...s, fabrics: s.fabrics.filter((f) => f.id !== a.id) };
     case "createOrder":
@@ -97,7 +105,7 @@ function reducer(s: State, a: Action): State {
         const d = r.data;
         const type = d.type ?? "Velvet";
         const fabric: Fabric = {
-          id: uid(), name: (d.name ?? "").trim(), colour: (d.colour ?? "").trim(), nameAr: d.nameAr ?? "", colourAr: d.colourAr ?? "",
+          id: uid(), branch: s.people.find((p) => p.id === r.by)?.branch ?? "kw", price: 0, cost: 0, name: (d.name ?? "").trim(), colour: (d.colour ?? "").trim(), nameAr: d.nameAr ?? "", colourAr: d.colourAr ?? "",
           type, hex: d.hex ?? "#cccccc", qty: Math.max(0, d.qty ?? 0), reorder: Math.max(0, a.reorder ?? 10), unit: unitFor(type),
           supplierId: a.supplierId ?? "s1",
         };
@@ -114,8 +122,17 @@ function reducer(s: State, a: Action): State {
       });
       return { ...s, requests, fabrics };
     }
+    case "addSale":
+      if (checkMoney(a.sale.amount)) return s;
+      return { ...s, sales: [{ ...a.sale, amount: Math.round(a.sale.amount * 1000) / 1000, id: uid(), at: Date.now() }, ...s.sales] };
+    case "deleteSale":
+      return { ...s, sales: s.sales.filter((x) => x.id !== a.id) };
+    case "viewBranch":
+      return { ...s, branch: a.branch };
+    case "setPersonBranch":
+      return { ...s, people: s.people.map((p) => (p.id === a.id ? { ...p, branch: a.branch } : p)) };
     case "reset":
-      return { ...fresh(), userId: s.userId, lang: s.lang };
+      return { ...fresh(), userId: s.userId, lang: s.lang, branch: s.branch };
   }
 }
 
@@ -131,7 +148,7 @@ async function runRemote(a: Action) {
     case "addFabric":
       return remote.addFabric(a.fabric);
     case "editFabric":
-      return remote.editFabric(a.id, a.qty, a.reorder);
+      return remote.editFabric(a.id, a.qty, a.reorder, a.price, a.cost);
     case "deleteFabric":
       return remote.deleteFabric(a.id);
     case "createOrder":
@@ -147,6 +164,15 @@ async function runRemote(a: Action) {
     }
     case "reviewRequest":
       return remote.reviewRequest(a.id, a.ok, a.supplierId, a.reorder);
+    case "addSale": {
+      const err = checkMoney(a.sale.amount);
+      if (err) throw new Error(err);
+      return remote.addSale(a.sale.branch, a.sale.amount, a.sale.note);
+    }
+    case "deleteSale":
+      return remote.deleteSale(a.id);
+    case "setPersonBranch":
+      return remote.setPersonBranch(a.id, a.branch);
   }
 }
 
@@ -157,9 +183,17 @@ type Auth = {
   signOut: () => Promise<void>;
 };
 
-type Ctx = { s: State; d: (a: Action) => void; auth: Auth; error: string; clearError: () => void; loaded: boolean };
+type Ctx = {
+  /** What this person sees now: fabrics (and their orders) of the current branch only. */
+  s: State;
+  /** Everything loaded, all branches (for the admin's queue and sales totals). */
+  all: State;
+  /** The branch being shown: the admin's choice, or the input user's own branch. */
+  branch: Branch;
+  d: (a: Action) => void; auth: Auth; error: string; clearError: () => void; loaded: boolean;
+};
 const C = createContext<Ctx | null>(null);
-const KEY = "bella-roog-inventory-v2";
+const KEY = "bella-roog-inventory-v3";
 const LANG_KEY = "bella-roog-lang";
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -182,7 +216,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
     try {
       const raw = localStorage.getItem(KEY);
-      if (raw) dispatch({ type: "load", state: { ...fresh(), ...JSON.parse(raw), people: PEOPLE } });
+      if (raw) dispatch({ type: "load", state: { ...fresh(), ...JSON.parse(raw) } });
     } catch {}
     localLoaded.current = true;
   }, []);
@@ -239,6 +273,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, later)
       .on("postgres_changes", { event: "*", schema: "public", table: "fabric_requests" }, later)
       .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, later)
+      .on("postgres_changes", { event: "*", schema: "public", table: "sales" }, later)
+      .on("postgres_changes", { event: "*", schema: "public", table: "fabric_costs" }, later)
       .subscribe();
     const onFocus = () => refresh();
     window.addEventListener("focus", onFocus);
@@ -252,7 +288,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const d = useCallback(
     (a: Action) => {
-      if (!isShared || a.type === "setLang" || a.type === "load") return dispatch(a);
+      if (!isShared || a.type === "setLang" || a.type === "load" || a.type === "viewBranch") return dispatch(a);
       if (a.type === "setUser" || a.type === "reset") return;
       runRemote(a)
         .then(refresh)
@@ -264,6 +300,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [refresh],
   );
 
+  const me = s.people.find((p) => p.id === s.userId);
+  const branch: Branch = me?.role === "admin" ? s.branch : me?.branch ?? "kw";
+  const view = useMemo(() => {
+    const fabrics = s.fabrics.filter((f) => f.branch === branch);
+    const ids = new Set(fabrics.map((f) => f.id));
+    return { ...s, fabrics, orders: s.orders.filter((o) => ids.has(o.fabricId)) };
+  }, [s, branch]);
+
   const auth: Auth = {
     shared: isShared,
     ready,
@@ -274,7 +318,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <C.Provider value={{ s, d, auth, error, clearError: () => setError(""), loaded }}>{children}</C.Provider>
+    <C.Provider value={{ s: view, all: s, branch, d, auth, error, clearError: () => setError(""), loaded }}>{children}</C.Provider>
   );
 }
 

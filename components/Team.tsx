@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FIELD_LABELS, PERMISSIONS, SUPPLIERS, fmtQty, fmtWhen, type FabricFields, type FabricRequest } from "@/lib/data";
+import { BRANCHES, BRANCH_IDS, FIELD_LABELS, PERMISSIONS, SUPPLIERS, fmtQty, fmtWhen, type FabricFields, type FabricRequest } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { remote } from "@/lib/remote";
 import { Dialog, Icon, Swatch } from "./ui";
 
 export default function Team({ notify }: { notify: (m: string) => void }) {
-  const { s, d, auth } = useStore();
+  const { all: s, d, auth } = useStore();
   const [inviting, setInviting] = useState(false);
   const [removing, setRemoving] = useState("");
   const [now, setNow] = useState(() => Date.now());
@@ -76,7 +76,7 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
                 : `Change to ${f!.name} · ${f!.colour}`}
           </b>
           <span>
-            {who?.name} · {fmtWhen(r.at, now)}
+            {who ? `${BRANCHES[f?.branch ?? who.branch].flag} ` : ""}{who?.name} · {fmtWhen(r.at, now)}
             {r.kind === "add" && r.data.type ? ` · ${r.data.type}` : ""}
             {r.kind === "add" && (r.data.nameAr || r.data.colourAr) ? ` · ${r.data.nameAr ?? ""} ${r.data.colourAr ?? ""}` : ""}
           </span>
@@ -133,7 +133,7 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
             {f ? `${f.name} · ${f.colour}` : "Removed fabric"} — {fmtQty(e.qty)} {f?.unit ?? "m"}
           </b>
           <span>
-            {who?.name} · {fmtWhen(e.at, now)}
+            {f ? `${BRANCHES[f.branch].flag} ` : ""}{who?.name} · {fmtWhen(e.at, now)}
             {e.note ? ` · ${e.note}` : ""}
           </span>
         </div>
@@ -226,11 +226,29 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
             </div>
             <div className="meta">
               {p.role === "admin"
-                ? "Full access: stock, costs, suppliers, orders and team."
+                ? "Full access to both branches: stock, prices, sales, suppliers, orders and team."
                 : p.role === "input"
-                  ? "Records fabric used and received, suggests new fabrics and changes, and sees stock left."
+                  ? `Works in ${BRANCHES[p.branch].name}: records sales in ${BRANCHES[p.branch].cur}, fabric used and received, suggests new fabrics and changes, and sees ${BRANCHES[p.branch].name} stock.`
                   : "Can't see or record anything until you give access."}
             </div>
+            {p.role !== "admin" && (
+              <div className="chips" role="group" aria-label={`Branch for ${p.name}`}>
+                {BRANCH_IDS.map((b) => (
+                  <button
+                    key={b}
+                    className="chip"
+                    aria-pressed={p.branch === b}
+                    onClick={() => {
+                      if (p.branch === b) return;
+                      d({ type: "setPersonBranch", id: p.id, branch: b });
+                      notify(`${p.name} now works in ${BRANCHES[b].name}`);
+                    }}
+                  >
+                    {BRANCHES[b].flag} {BRANCHES[b].name}
+                  </button>
+                ))}
+              </div>
+            )}
             {auth.shared && p.role === "pending" && (
               <button className="btn sm" onClick={() => { d({ type: "setRole", id: p.id, role: "input" }); notify(`${p.name} can now record fabric`); }}>
                 Give input access

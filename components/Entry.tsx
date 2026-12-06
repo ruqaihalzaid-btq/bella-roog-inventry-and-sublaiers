@@ -2,18 +2,27 @@
 
 import { useEffect, useState } from "react";
 import {
-  FABRIC_TYPES, changedFields, checkFields, fmtQty, fmtWhen, statusOf, unitFor,
+  BRANCHES, FABRIC_TYPES, changedFields, checkFields, checkMoney, fmtMoney, fmtQty, fmtWhen, statusOf, unitFor,
   type Fabric, type FabricFields, type FabricType, type Person,
 } from "@/lib/data";
 import { useStore } from "@/lib/store";
-import { Icon, Swatch } from "./ui";
+import { Icon, Price, Swatch } from "./ui";
 
 const TYPE_AR: Record<FabricType, string> = { Velvet: "مخمل", Silk: "حرير", Chiffon: "شيفون", Linen: "كتان", Lining: "بطانة", Thread: "خيوط" };
 
 const T = {
   en: {
     hello: "Hello,", badge: "Input only", title: "New entry", sub: "إدخال جديد",
-    tabRecord: "Record", tabAdd: "New fabric", tabEdit: "Edit fabric",
+    tabRecord: "Fabric", tabSale: "Sale", tabAdd: "New fabric", tabEdit: "Edit fabric",
+    branch: (n: string) => `${n} branch`, perUnit: (u: string) => `per ${u}`,
+    saleAmount: (c: string) => `Sale amount (${c})`, saleNote: "Note (optional)", saleNoteEg: "Invoice number or customer",
+    saveSale: "Save sale", saleSaved: (m: string) => `Sale of ${m} saved`, saleItem: "Sale",
+    saleHelp: (c: string) => `Enter the amount in ${c}, up to 3 decimals (fils).`,
+    moneyErrs: {
+      "Enter an amount above 0": "Enter an amount above 0",
+      "That amount is too large": "That amount is too large",
+      "Use at most 3 decimals (fils)": "Use at most 3 decimals (fils)",
+    } as Record<string, string>,
     used: "Fabric used", received: "Fabric received", which: "Which fabric",
     left: (n: string, u: string) => `${n} ${u} left`, none: "None left",
     ok: "In stock", low: "Running low", out: "Out of stock", order: "On order",
@@ -37,7 +46,16 @@ const T = {
   },
   ar: {
     hello: "مرحباً،", badge: "إدخال فقط", title: "إدخال جديد", sub: "New entry",
-    tabRecord: "تسجيل", tabAdd: "قماش جديد", tabEdit: "تعديل قماش",
+    tabRecord: "قماش", tabSale: "بيع", tabAdd: "قماش جديد", tabEdit: "تعديل قماش",
+    branch: (n: string) => `فرع ${n}`, perUnit: (u: string) => `لكل ${u}`,
+    saleAmount: (c: string) => `مبلغ البيع (${c})`, saleNote: "ملاحظة (اختياري)", saleNoteEg: "رقم الفاتورة أو اسم الزبونة",
+    saveSale: "حفظ البيع", saleSaved: (m: string) => `تم حفظ بيع بقيمة ${m}`, saleItem: "بيع",
+    saleHelp: (c: string) => `أدخلي المبلغ بـ${c}، حتى 3 خانات عشرية (فلس).`,
+    moneyErrs: {
+      "Enter an amount above 0": "أدخلي مبلغاً أكبر من صفر",
+      "That amount is too large": "المبلغ كبير جداً",
+      "Use at most 3 decimals (fils)": "استخدمي 3 خانات عشرية كحد أقصى",
+    } as Record<string, string>,
     used: "قماش مستخدم", received: "قماش مستلم", which: "أي قماش؟",
     left: (n: string, u: string) => `متبقي ${n} ${u}`, none: "نفد",
     ok: "متوفر", low: "كمية قليلة", out: "غير متوفر", order: "قيد الطلب",
@@ -65,7 +83,7 @@ const T = {
   },
 };
 type Tx = (typeof T)["en"];
-type Tab = "record" | "add" | "edit";
+type Tab = "record" | "sale" | "add" | "edit";
 
 export default function Entry({ me, notify }: { me: Person; notify: (m: string) => void }) {
   const { s, d } = useStore();
@@ -87,10 +105,11 @@ export default function Entry({ me, notify }: { me: Person; notify: (m: string) 
     </span>
   );
 
-  // My entries and my requests together, newest first.
+  // My entries, requests and sales together, newest first.
   const recent = [
-    ...s.entries.filter((e) => e.by === me.id).map((e) => ({ at: e.at, key: e.id, e, r: null })),
-    ...s.requests.filter((r) => r.by === me.id).map((r) => ({ at: r.at, key: r.id, e: null, r })),
+    ...s.entries.filter((e) => e.by === me.id).map((e) => ({ at: e.at, key: e.id, e, r: null, x: null })),
+    ...s.requests.filter((r) => r.by === me.id).map((r) => ({ at: r.at, key: r.id, e: null, r, x: null })),
+    ...s.sales.filter((x) => x.by === me.id).map((x) => ({ at: x.at, key: x.id, e: null, r: null, x })),
   ]
     .sort((a, b) => b.at - a.at)
     .slice(0, 6);
@@ -103,7 +122,7 @@ export default function Entry({ me, notify }: { me: Person; notify: (m: string) 
           <b>{lang === "ar" ? me.nameAr : me.name}</b>
         </div>
         <div className="lang">
-          <span className="pill">{t.badge}</span>
+          <span className="pill">{BRANCHES[me.branch].flag} {t.branch(lang === "ar" ? BRANCHES[me.branch].nameAr : BRANCHES[me.branch].name)}</span>
           <button type="button" className="btn ghost sm" onClick={() => d({ type: "setLang", lang: lang === "ar" ? "en" : "ar" })} lang={lang === "ar" ? "en" : "ar"}>
             {t.other}
           </button>
@@ -116,21 +135,33 @@ export default function Entry({ me, notify }: { me: Person; notify: (m: string) 
       </div>
 
       <div className="tabs" role="tablist" aria-label={t.title}>
-        {(["record", "add", "edit"] as Tab[]).map((k) => (
+        {(["record", "sale", "add", "edit"] as Tab[]).map((k) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>
-            {k === "record" ? t.tabRecord : k === "add" ? t.tabAdd : t.tabEdit}
+            {k === "record" ? t.tabRecord : k === "sale" ? t.tabSale : k === "add" ? t.tabAdd : t.tabEdit}
           </button>
         ))}
       </div>
 
       {tab === "record" && <Record me={me} t={t} unit={unit} label={label} notify={notify} />}
+      {tab === "sale" && <SaleForm me={me} t={t} lang={lang} notify={notify} />}
       {tab === "add" && <FabricForm key="add" kind="add" me={me} t={t} lang={lang} notify={notify} onDone={() => setTab("record")} />}
       {tab === "edit" && <EditFabric me={me} t={t} lang={lang} unit={unit} label={label} notify={notify} onDone={() => setTab("record")} />}
 
       <section aria-label={t.recent} style={{ display: "grid", gap: 8 }}>
         <h2 className="sec" style={lang === "ar" ? { fontFamily: "var(--ar)", fontSize: 22 } : { fontSize: 24 }}>{t.recent}</h2>
         {recent.length === 0 && <div className="empty" style={{ padding: 12 }}>{t.empty}</div>}
-        {recent.map(({ key, e, r }) => {
+        {recent.map(({ key, e, r, x: sale }) => {
+          if (sale) {
+            return (
+              <div key={key} className="pick" style={{ cursor: "default" }}>
+                <span className="sale-ic" aria-hidden="true"><Icon name="sales" size={16} /></span>
+                <span className="nm">
+                  <b>{t.saleItem} · {fmtMoney(sale.amount, sale.branch, lang)}</b>
+                  <span>{fmtWhen(sale.at, now, lang)}{sale.note ? ` · ${sale.note}` : ""}</span>
+                </span>
+              </div>
+            );
+          }
           if (e) {
             const x = s.fabrics.find((y) => y.id === e.fabricId);
             const l = x ? label(x) : { a: "—", b: "" };
@@ -182,6 +213,7 @@ function FabricPicks({ t, unit, label, value, onPick }: {
             <span className="nm">
               <b>{l.a}</b>
               <span>{l.b}</span>
+              {x.price > 0 && <Price kind="sale" text={`${fmtMoney(x.price, x.branch, s.lang)} ${t.perUnit(x.unit === "m" ? t.m : s.lang === "ar" ? t.spools : "spool")}`} />}
             </span>
             <span className={low ? "left low" : "left"}>
               <b>{x.qty <= 0 ? t.none : t.left(fmtQty(x.qty), unit(x.unit))}</b>
@@ -192,6 +224,48 @@ function FabricPicks({ t, unit, label, value, onPick }: {
         );
       })}
     </div>
+  );
+}
+
+function SaleForm({ me, t, lang, notify }: { me: Person; t: Tx; lang: "en" | "ar"; notify: (m: string) => void }) {
+  const { d } = useStore();
+  const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
+  const [tried, setTried] = useState(false);
+  const B = BRANCHES[me.branch];
+  const cur = lang === "ar" ? B.curAr : B.cur;
+  const n = Number(amount);
+  const raw = amount.trim() === "" ? "Enter an amount above 0" : checkMoney(n);
+  const err = raw ? t.moneyErrs[raw] ?? raw : "";
+  return (
+    <form
+      style={{ display: "flex", flexDirection: "column", gap: 20 }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        setTried(true);
+        if (err) return;
+        d({ type: "addSale", sale: { branch: me.branch, amount: n, note: note.trim(), by: me.id } });
+        notify(t.saleSaved(fmtMoney(n, me.branch, lang)));
+        setAmount(""); setNote(""); setTried(false);
+      }}
+    >
+      <label>
+        <span className="label">{t.saleAmount(cur)}</span>
+        <div className="money" dir="ltr">
+          <span>{B.cur}</span>
+          <input className="fld" type="number" min="0" step="0.001" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.000" />
+        </div>
+      </label>
+      <label>
+        <span className="label">{t.saleNote}</span>
+        <input className="fld" type="text" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.saleNoteEg} maxLength={120} />
+      </label>
+      <div>
+        <button className="btn" style={{ width: "100%", minHeight: 52, fontSize: 15 }}>{t.saveSale}</button>
+        {tried && err && <div className="err" role="alert">{err}</div>}
+        <p style={{ margin: "10px 0 0", textAlign: "center", fontSize: 13, color: "var(--muted)" }}>{t.saleHelp(cur)}</p>
+      </div>
+    </form>
   );
 }
 

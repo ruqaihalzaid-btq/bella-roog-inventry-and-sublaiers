@@ -13,6 +13,8 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now()
 );
 alter table public.profiles add column if not exists phone text not null default '';
+-- Which sales branch someone works in: kw = Kuwait (KD), bh = Bahrain (BD).
+alter table public.profiles add column if not exists branch text not null default 'kw' check (branch in ('kw', 'bh'));
 
 -- Fabrics, entries, orders ------------------------------------------------------
 create table if not exists public.fabrics (
@@ -28,6 +30,16 @@ create table if not exists public.fabrics (
   unit text not null default 'm' check (unit in ('m', 'spools')),
   supplier_id text not null default 's1',
   created_at timestamptz not null default now()
+);
+-- Each branch keeps its own stock.
+alter table public.fabrics add column if not exists branch text not null default 'kw' check (branch in ('kw', 'bh'));
+-- Sale price per metre (or spool), in the branch's currency. Staff in that branch can see it.
+alter table public.fabrics add column if not exists price numeric(12, 3) not null default 0 check (price >= 0);
+
+-- Supplier price per metre (or spool), in the branch's currency. Only the admin can see it.
+create table if not exists public.fabric_costs (
+  fabric_id uuid primary key references public.fabrics on delete cascade,
+  cost numeric(12, 3) not null default 0 check (cost >= 0)
 );
 
 create table if not exists public.entries (
@@ -61,6 +73,16 @@ create table if not exists public.fabric_requests (
   check ((kind = 'add' and fabric_id is null) or (kind = 'edit' and fabric_id is not null))
 );
 
+-- Sales: an amount in the branch's own currency (Kuwait in KD, Bahrain in BD; both have 3 decimals).
+create table if not exists public.sales (
+  id uuid primary key default gen_random_uuid(),
+  branch text not null check (branch in ('kw', 'bh')),
+  amount numeric(12, 3) not null check (amount > 0 and amount <= 1000000),
+  note text not null default '' check (length(note) <= 120),
+  by uuid not null default auth.uid() references public.profiles on delete cascade,
+  at timestamptz not null default now()
+);
+
 -- Role helpers -------------------------------------------------------------------
 create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = public as $$
@@ -70,6 +92,18 @@ $$;
 create or replace function public.is_member() returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from profiles where id = auth.uid() and role in ('admin', 'input'));
+$$;
+
+create or replace function public.my_branch() returns text
+language sql stable security definer set search_path = public as $$
+  select branch from profiles where id = auth.uid();
+$$;
+
+-- True if this person may work with that fabric: the admin with any, others only with their branch's.
+create or replace function public.can_use_fabric(fabric uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_admin()
+    or (public.is_member() and exists (select 1 from fabrics where id = fabric and branch = public.my_branch()));
 $$;
 
 -- New sign-ups get a profile. The very first account becomes the admin;
@@ -99,6 +133,8 @@ alter table public.fabrics enable row level security;
 alter table public.entries enable row level security;
 alter table public.orders enable row level security;
 alter table public.fabric_requests enable row level security;
+alter table public.sales enable row level security;
+alter table public.fabric_costs enable row level security;
 
 drop policy if exists "see own profile or admin sees all" on public.profiles;
 create policy "see own profile or admin sees all" on public.profiles
@@ -109,7 +145,7 @@ create policy "admin changes roles" on public.profiles
 
 drop policy if exists "members see fabrics" on public.fabrics;
 create policy "members see fabrics" on public.fabrics
-  for select using (public.is_member());
+  for select using (public.is_admin() or (public.is_member() and branch = public.my_branch()));
 drop policy if exists "admin adds fabrics" on public.fabrics;
 create policy "admin adds fabrics" on public.fabrics
   for insert with check (public.is_admin());
@@ -125,14 +161,31 @@ create policy "own entries or admin sees all" on public.entries
   for select using (by = auth.uid() or public.is_admin());
 drop policy if exists "members add waiting entries" on public.entries;
 create policy "members add waiting entries" on public.entries
-  for insert with check (public.is_member() and by = auth.uid() and status = 'waiting');
+  for insert with check (public.is_member() and by = auth.uid() and status = 'waiting' and public.can_use_fabric(fabric_id));
 
 drop policy if exists "own requests or admin sees all" on public.fabric_requests;
 create policy "own requests or admin sees all" on public.fabric_requests
   for select using (by = auth.uid() or public.is_admin());
 drop policy if exists "members add waiting requests" on public.fabric_requests;
 create policy "members add waiting requests" on public.fabric_requests
-  for insert with check (public.is_member() and by = auth.uid() and status = 'waiting');
+  for insert with check (
+    public.is_member() and by = auth.uid() and status = 'waiting'
+    and (fabric_id is null or public.can_use_fabric(fabric_id))
+  );
+
+drop policy if exists "admin only: supplier prices" on public.fabric_costs;
+create policy "admin only: supplier prices" on public.fabric_costs
+  for all using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists "own sales or admin sees all" on public.sales;
+create policy "own sales or admin sees all" on public.sales
+  for select using (by = auth.uid() or public.is_admin());
+drop policy if exists "members record sales in their branch" on public.sales;
+create policy "members record sales in their branch" on public.sales
+  for insert with check (by = auth.uid() and (public.is_admin() or (public.is_member() and branch = public.my_branch())));
+drop policy if exists "admin removes sales" on public.sales;
+create policy "admin removes sales" on public.sales
+  for delete using (public.is_admin());
 
 drop policy if exists "admin sees orders" on public.orders;
 create policy "admin sees orders" on public.orders
@@ -216,8 +269,9 @@ begin
     if coalesce(btrim(d ->> 'name'), '') = '' or coalesce(btrim(d ->> 'colour'), '') = '' then
       raise exception 'Fabric and colour names are needed';
     end if;
-    insert into fabrics (name, colour, name_ar, colour_ar, type, hex, qty, reorder, unit, supplier_id)
+    insert into fabrics (branch, name, colour, name_ar, colour_ar, type, hex, qty, reorder, unit, supplier_id)
     values (
+      (select branch from profiles where id = r."by"),
       btrim(d ->> 'name'), btrim(d ->> 'colour'), coalesce(d ->> 'name_ar', ''), coalesce(d ->> 'colour_ar', ''),
       coalesce(t, 'Velvet'), coalesce(d ->> 'hex', '#cccccc'), coalesce(q, 0), greatest(0, coalesce(reorder_level, 10)),
       case when coalesce(t, 'Velvet') = 'Thread' then 'spools' else 'm' end, coalesce(supplier, 's1')
@@ -274,6 +328,8 @@ begin
   begin alter publication supabase_realtime add table public.orders; exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.profiles; exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.fabric_requests; exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.sales; exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.fabric_costs; exception when duplicate_object then null; end;
 end $$;
 
 -- Starting fabrics (only added when the table is empty) ----------------------------------------

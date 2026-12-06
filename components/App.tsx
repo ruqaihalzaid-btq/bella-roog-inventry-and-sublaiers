@@ -8,11 +8,13 @@ import Suppliers from "./Suppliers";
 import Orders from "./Orders";
 import Team from "./Team";
 import Entry from "./Entry";
+import Sales from "./Sales";
+import { BRANCHES, BRANCH_IDS } from "@/lib/data";
 import { Loading, Login, Waiting } from "./Login";
 
-const VIEWS = ["inventory", "suppliers", "orders", "team"] as const;
+const VIEWS = ["inventory", "sales", "suppliers", "orders", "team"] as const;
 type View = (typeof VIEWS)[number];
-const LABELS: Record<View, string> = { inventory: "Inventory", suppliers: "Suppliers", orders: "Orders", team: "Team" };
+const LABELS: Record<View, string> = { inventory: "Inventory", sales: "Sales", suppliers: "Suppliers", orders: "Orders", team: "Team" };
 
 function readHash(): View {
   const h = typeof window === "undefined" ? "" : window.location.hash.slice(1);
@@ -20,7 +22,7 @@ function readHash(): View {
 }
 
 function Shell() {
-  const { s, d, auth, error, clearError, loaded } = useStore();
+  const { s, all, branch, d, auth, error, clearError, loaded } = useStore();
   const [view, setView] = useState<View>("inventory");
   const [toast, setToast] = useState("");
   const notify = useCallback((m: string) => setToast(m), []);
@@ -50,14 +52,14 @@ function Shell() {
   if (!me) return <Loading />;
 
   const isAdmin = me.role === "admin";
-  const waiting = s.entries.filter((e) => e.status === "waiting").length + s.requests.filter((r) => r.status === "waiting").length;
+  const waiting = all.entries.filter((e) => e.status === "waiting").length + all.requests.filter((r) => r.status === "waiting").length;
   const openOrders = s.orders.filter((o) => o.status === "open").length;
   const pendingPeople = s.people.filter((p) => p.role === "pending").length;
 
   const who = auth.shared ? (
     <div className="me">
       <span>
-        <b>{me.name}</b> · {isAdmin ? "Admin" : "Input only"}
+        <b>{me.name}</b> · {isAdmin ? "Admin" : `${BRANCHES[me.branch].flag} ${BRANCHES[me.branch].name}`}
       </span>
       <button className="btn ghost sm" onClick={auth.signOut}>
         Sign out
@@ -69,7 +71,7 @@ function Shell() {
       <div className="whos">
         {s.people.map((p) => (
           <button key={p.id} type="button" aria-pressed={s.userId === p.id} onClick={() => d({ type: "setUser", userId: p.id })} title={p.name}>
-            {p.role === "admin" ? "Admin" : p.name.replace(/[[\]]/g, "")}
+            {p.role === "admin" ? "Admin" : `${p.name.replace(/[[\]]/g, "")} ${BRANCHES[p.branch].flag}`}
           </button>
         ))}
       </div>
@@ -106,10 +108,21 @@ function Shell() {
           </div>
           {who}
         </div>
+        {isAdmin && (
+          <div className="branches" role="group" aria-label="Branch">
+            {BRANCH_IDS.map((b) => (
+              <button key={b} type="button" aria-pressed={branch === b} onClick={() => d({ type: "viewBranch", branch: b })}>
+                <span aria-hidden="true">{BRANCHES[b].flag}</span> {BRANCHES[b].name} <small>{BRANCHES[b].cur}</small>
+              </button>
+            ))}
+          </div>
+        )}
         {!isAdmin ? (
           <Entry me={me} notify={notify} />
         ) : view === "inventory" ? (
           <Inventory notify={notify} />
+        ) : view === "sales" ? (
+          <Sales notify={notify} />
         ) : view === "suppliers" ? (
           <Suppliers notify={notify} />
         ) : view === "orders" ? (

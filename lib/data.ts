@@ -1,8 +1,31 @@
 export type FabricType = "Velvet" | "Silk" | "Chiffon" | "Linen" | "Lining" | "Thread";
 export const FABRIC_TYPES: FabricType[] = ["Velvet", "Silk", "Chiffon", "Linen", "Lining", "Thread"];
 
+/** Sales branches. Each has its own stock and currency (both currencies use 3 decimals). */
+export type Branch = "kw" | "bh";
+export const BRANCHES: Record<Branch, { name: string; nameAr: string; flag: string; cur: string; curAr: string }> = {
+  kw: { name: "Kuwait", nameAr: "الكويت", flag: "🇰🇼", cur: "KD", curAr: "د.ك" },
+  bh: { name: "Bahrain", nameAr: "البحرين", flag: "🇧🇭", cur: "BD", curAr: "د.ب" },
+};
+export const BRANCH_IDS: Branch[] = ["kw", "bh"];
+
+/** "KD 12.500" (or "12.500 د.ك" in Arabic). */
+export function fmtMoney(n: number, b: Branch, lang: "en" | "ar" = "en"): string {
+  const v = (Math.round(n * 1000) / 1000).toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+  return lang === "ar" ? `${v} ${BRANCHES[b].curAr}` : `${BRANCHES[b].cur} ${v}`;
+}
+
+/** Checks a money amount typed in a form; returns an error message or "". */
+export function checkMoney(n: number, allowZero = false): string {
+  if (!Number.isFinite(n) || (allowZero ? n < 0 : n <= 0)) return allowZero ? "Price must be 0 or more" : "Enter an amount above 0";
+  if (n > 1_000_000) return "That amount is too large";
+  if (Math.abs(n * 1000 - Math.round(n * 1000)) > 1e-6) return "Use at most 3 decimals (fils)";
+  return "";
+}
+
 export type Fabric = {
   id: string;
+  branch: Branch;
   name: string;
   colour: string;
   nameAr: string;
@@ -13,7 +36,13 @@ export type Fabric = {
   reorder: number;
   unit: "m" | "spools";
   supplierId: string;
+  /** Sale price per metre or spool, in the branch's currency. */
+  price: number;
+  /** Supplier price per metre or spool, in the branch's currency. Admin only. */
+  cost: number;
 };
+
+export type Sale = { id: string; branch: Branch; amount: number; note: string; by: string; at: number };
 
 export type Supplier = {
   id: string;
@@ -25,7 +54,7 @@ export type Supplier = {
 };
 
 export type Role = "admin" | "input" | "pending";
-export type Person = { id: string; name: string; nameAr: string; role: Role; contact: string };
+export type Person = { id: string; name: string; nameAr: string; role: Role; contact: string; branch: Branch };
 
 export type Entry = {
   id: string;
@@ -97,21 +126,26 @@ export const SUPPLIERS: Supplier[] = [
   { id: "s4", name: "[Trim supplier]", place: "[City, country]", leadTime: "[x] weeks", minOrder: "[x] spools", contact: "[phone or email]" },
 ];
 
+// Sample prices are placeholders: replace them with real ones.
 export const FABRICS: Fabric[] = [
-  { id: "f1", name: "Velvet", colour: "Pearl", nameAr: "مخمل", colourAr: "لؤلؤي", type: "Velvet", hex: "#f4ece0", qty: 42, reorder: 20, unit: "m", supplierId: "s1" },
-  { id: "f2", name: "Velvet", colour: "Ruby", nameAr: "مخمل", colourAr: "ياقوتي", type: "Velvet", hex: "#9a3346", qty: 8, reorder: 20, unit: "m", supplierId: "s1" },
-  { id: "f3", name: "Silk crepe", colour: "Emerald", nameAr: "كريب حرير", colourAr: "زمردي", type: "Silk", hex: "#2c6b5c", qty: 31, reorder: 15, unit: "m", supplierId: "s2" },
-  { id: "f4", name: "Chiffon", colour: "Midnight", nameAr: "شيفون", colourAr: "كحلي", type: "Chiffon", hex: "#2a3466", qty: 0, reorder: 15, unit: "m", supplierId: "s2" },
-  { id: "f5", name: "Linen blend", colour: "Rose sand", nameAr: "كتان", colourAr: "وردي رملي", type: "Linen", hex: "#c9a7a0", qty: 18, reorder: 15, unit: "m", supplierId: "s3" },
-  { id: "f6", name: "Satin lining", colour: "Cream", nameAr: "بطانة ساتان", colourAr: "كريمي", type: "Lining", hex: "#f1e6d4", qty: 60, reorder: 25, unit: "m", supplierId: "s3" },
-  { id: "f7", name: "Tatreez thread", colour: "Gold", nameAr: "خيط تطريز", colourAr: "ذهبي", type: "Thread", hex: "#d8b878", qty: 12, reorder: 10, unit: "spools", supplierId: "s4" },
+  { id: "f1", branch: "kw", name: "Velvet", colour: "Pearl", nameAr: "مخمل", colourAr: "لؤلؤي", type: "Velvet", hex: "#f4ece0", qty: 42, reorder: 20, unit: "m", supplierId: "s1", price: 9.5, cost: 4.75 },
+  { id: "f2", branch: "kw", name: "Velvet", colour: "Ruby", nameAr: "مخمل", colourAr: "ياقوتي", type: "Velvet", hex: "#9a3346", qty: 8, reorder: 20, unit: "m", supplierId: "s1", price: 9.5, cost: 4.75 },
+  { id: "f3", branch: "kw", name: "Silk crepe", colour: "Emerald", nameAr: "كريب حرير", colourAr: "زمردي", type: "Silk", hex: "#2c6b5c", qty: 31, reorder: 15, unit: "m", supplierId: "s2", price: 14, cost: 7.25 },
+  { id: "f4", branch: "kw", name: "Chiffon", colour: "Midnight", nameAr: "شيفون", colourAr: "كحلي", type: "Chiffon", hex: "#2a3466", qty: 0, reorder: 15, unit: "m", supplierId: "s2", price: 6, cost: 2.5 },
+  { id: "f5", branch: "kw", name: "Linen blend", colour: "Rose sand", nameAr: "كتان", colourAr: "وردي رملي", type: "Linen", hex: "#c9a7a0", qty: 18, reorder: 15, unit: "m", supplierId: "s3", price: 7.5, cost: 3.5 },
+  { id: "f6", branch: "kw", name: "Satin lining", colour: "Cream", nameAr: "بطانة ساتان", colourAr: "كريمي", type: "Lining", hex: "#f1e6d4", qty: 60, reorder: 25, unit: "m", supplierId: "s3", price: 3, cost: 1.25 },
+  { id: "f7", branch: "kw", name: "Tatreez thread", colour: "Gold", nameAr: "خيط تطريز", colourAr: "ذهبي", type: "Thread", hex: "#d8b878", qty: 12, reorder: 10, unit: "spools", supplierId: "s4", price: 2.5, cost: 1 },
+  { id: "f8", branch: "bh", name: "Velvet", colour: "Pearl", nameAr: "مخمل", colourAr: "لؤلؤي", type: "Velvet", hex: "#f4ece0", qty: 24, reorder: 15, unit: "m", supplierId: "s1", price: 11.5, cost: 5.75 },
+  { id: "f9", branch: "bh", name: "Silk crepe", colour: "Emerald", nameAr: "كريب حرير", colourAr: "زمردي", type: "Silk", hex: "#2c6b5c", qty: 9, reorder: 12, unit: "m", supplierId: "s2", price: 17, cost: 8.75 },
+  { id: "f10", branch: "bh", name: "Satin lining", colour: "Cream", nameAr: "بطانة ساتان", colourAr: "كريمي", type: "Lining", hex: "#f1e6d4", qty: 35, reorder: 20, unit: "m", supplierId: "s3", price: 3.75, cost: 1.5 },
+  { id: "f11", branch: "bh", name: "Tatreez thread", colour: "Gold", nameAr: "خيط تطريز", colourAr: "ذهبي", type: "Thread", hex: "#d8b878", qty: 6, reorder: 8, unit: "spools", supplierId: "s4", price: 3, cost: 1.25 },
 ];
 
 export const PEOPLE: Person[] = [
-  { id: "admin", name: "[Admin name]", nameAr: "[اسم المسؤول]", role: "admin", contact: "[email or phone]" },
-  { id: "u1", name: "[User 1]", nameAr: "[المستخدم 1]", role: "input", contact: "[email or phone]" },
-  { id: "u2", name: "[User 2]", nameAr: "[المستخدم 2]", role: "input", contact: "[email or phone]" },
-  { id: "u3", name: "[User 3]", nameAr: "[المستخدم 3]", role: "input", contact: "[email or phone]" },
+  { id: "admin", name: "[Admin name]", nameAr: "[اسم المسؤول]", role: "admin", contact: "[email or phone]", branch: "kw" },
+  { id: "u1", name: "[User 1]", nameAr: "[المستخدم 1]", role: "input", contact: "[email or phone]", branch: "kw" },
+  { id: "u2", name: "[User 2]", nameAr: "[المستخدم 2]", role: "input", contact: "[email or phone]", branch: "kw" },
+  { id: "u3", name: "[User 3]", nameAr: "[المستخدم 3]", role: "input", contact: "[email or phone]", branch: "bh" },
 ];
 
 const hour = 3600_000;
@@ -130,18 +164,31 @@ export function seedRequests(now: number): FabricRequest[] {
     },
   ];
 }
+export function seedSales(now: number): Sale[] {
+  return [
+    { id: "x1", branch: "kw", amount: 45.25, note: "Invoice 1042", by: "u1", at: now - 1 * hour },
+    { id: "x2", branch: "kw", amount: 120, note: "", by: "u2", at: now - 5 * hour },
+    { id: "x3", branch: "bh", amount: 38.5, note: "Invoice B-201", by: "u3", at: now - 2 * hour },
+    { id: "x4", branch: "kw", amount: 76.5, note: "", by: "u1", at: now - 28 * hour },
+    { id: "x5", branch: "bh", amount: 64, note: "", by: "u3", at: now - 30 * hour },
+  ];
+}
 export function seedOrders(now: number): Order[] {
   return [{ id: "o1", fabricId: "f4", qty: 40, at: now - 72 * hour, status: "open" }];
 }
 
 export const PERMISSIONS: [string, boolean, boolean][] = [
+  ["Record sales in their own branch (KD or BD)", true, true],
+  ["See sale prices", true, true],
+  ["See supplier prices, stock value and sales totals", true, false],
+  ["Switch between Kuwait and Bahrain", true, false],
+  ["Remove a sale or move someone to another branch", true, false],
   ["Record fabric used (admin approves)", true, true],
   ["Record fabric received (admin approves)", true, true],
   ["Suggest a new fabric (admin approves)", true, true],
   ["Suggest changes to a fabric (admin approves)", true, true],
   ["See fabric names and swatches", true, true],
-  ["See stock left", true, true],
-  ["See costs and stock value", true, false],
+  ["See stock left (own branch only)", true, true],
   ["Add, edit or delete fabrics directly", true, false],
   ["Set reorder levels and suppliers", true, false],
   ["Approve or reject entries", true, false],

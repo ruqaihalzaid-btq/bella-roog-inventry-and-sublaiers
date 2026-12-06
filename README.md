@@ -10,6 +10,13 @@ Design for the boutique's fabric stock and supplier tracking.
 
 A Next.js app (static export). Switch between **Admin** and **User 1–3** at the top.
 
+- Two sales branches: **Kuwait (KD)** and **Bahrain (BD)**. Each has its own fabric stock.
+  Each input user belongs to one branch and only sees that branch. The admin switches between
+  branches at the top, and moves people between branches on the Team page.
+- **Sales:** input users record sales in their branch's currency (3 decimals, fils). The admin's
+  **Sales** page shows today, this month and last month for each branch, never added together.
+- **Prices** per metre or spool, with a price-tag icon: **sale price** (staff in that branch see it)
+  and **supplier price** (admin only; kept in its own table that staff cannot read).
 - Input users record fabric used or received (English or Arabic) and see stock left.
 - Input users can also **suggest a new fabric** or **a change to a fabric** (name, colour, type,
   swatch, stock). Nothing changes until the admin approves it on the Team page; when approving a

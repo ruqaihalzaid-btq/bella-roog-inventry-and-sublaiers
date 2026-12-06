@@ -1,12 +1,32 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { FABRIC_TYPES, SUPPLIERS, fmtQty, statusOf, type Fabric, type FabricType } from "@/lib/data";
+import { BRANCHES, FABRIC_TYPES, SUPPLIERS, checkMoney, fmtMoney, fmtQty, statusOf, type Branch, type Fabric, type FabricType } from "@/lib/data";
 import { useStore } from "@/lib/store";
-import { Dialog, Icon, StatusPill, Swatch } from "./ui";
+import { Dialog, Icon, Price, StatusPill, Swatch } from "./ui";
+
+/** Sale price and supplier price fields, in the branch's currency. */
+function PriceFields({ branch, price, cost, setPrice, setCost }: {
+  branch: Branch; price: string; cost: string; setPrice: (v: string) => void; setCost: (v: string) => void;
+}) {
+  const cur = BRANCHES[branch].cur;
+  return (
+    <div className="grid2">
+      <label>
+        <span className="label"><Icon name="tag" size={13} /> Sale price ({cur} per unit)</span>
+        <input className="fld" type="number" min="0" step="0.001" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.000" />
+      </label>
+      <label>
+        <span className="label"><Icon name="tag" size={13} /> Supplier price ({cur} per unit)</span>
+        <input className="fld" type="number" min="0" step="0.001" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="0.000" />
+      </label>
+    </div>
+  );
+}
+const money = (v: string) => (v.trim() === "" ? 0 : Number(v));
 
 export default function Inventory({ notify }: { notify: (m: string) => void }) {
-  const { s, d } = useStore();
+  const { s, branch } = useStore();
   const [types, setTypes] = useState<FabricType[]>([]);
   const [q, setQ] = useState("");
   const [dlg, setDlg] = useState<"add" | "record" | Fabric | null>(null);
@@ -31,7 +51,7 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
     <>
       <header className="head">
         <div>
-          <div className="eyebrow">Workroom stock</div>
+          <div className="eyebrow">{BRANCHES[branch].flag} {BRANCHES[branch].name} branch · {BRANCHES[branch].cur}</div>
           <h1>Fabric inventory</h1>
           <div className="ar">مخزون الأقمشة</div>
         </div>
@@ -63,8 +83,8 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
         </div>
         <div className="tile dark">
           <span className="lbl">Stock value</span>
-          <span className="big">KWD [total]</span>
-          <span className="sub">At last purchase cost</span>
+          <span className="big">{fmtMoney(s.fabrics.reduce((a, f) => a + f.cost * f.qty, 0), branch)}</span>
+          <span className="sub">At supplier price · {fmtMoney(s.fabrics.reduce((a, f) => a + f.price * f.qty, 0), branch)} at sale price</span>
         </div>
       </section>
 
@@ -98,6 +118,7 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
               <th>Fabric</th>
               <th>Type</th>
               <th className="num">In stock</th>
+              <th>Price per {"m / spool"}</th>
               <th className="num">Reorder at</th>
               <th>Supplier</th>
               <th>Status</th>
@@ -132,6 +153,12 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
                     </b>
                     <div className="bar">
                       <i className={f.qty < f.reorder ? "low" : ""} style={{ width: `${pct}%` }} />
+                    </div>
+                  </td>
+                  <td data-l="Price">
+                    <div className="prices">
+                      <Price kind="sale" text={`${fmtMoney(f.price, branch)} sale`} />
+                      <Price kind="supplier" text={`${fmtMoney(f.cost, branch)} supplier`} />
                     </div>
                   </td>
                   <td className="num" data-l="Reorder at">
@@ -169,12 +196,13 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
 }
 
 function AddFabric({ onClose, notify }: { onClose: () => void; notify: (m: string) => void }) {
-  const { d } = useStore();
-  const [f, setF] = useState({ name: "", colour: "", type: "Velvet" as FabricType, hex: "#c9a7a0", qty: "0", reorder: "10", supplierId: "s1" });
-  const ok = f.name.trim() && f.colour.trim() && Number(f.qty) >= 0 && Number(f.reorder) >= 0;
+  const { d, branch } = useStore();
+  const [f, setF] = useState({ name: "", colour: "", type: "Velvet" as FabricType, hex: "#c9a7a0", qty: "0", reorder: "10", supplierId: "s1", price: "", cost: "" });
+  const priceErr = checkMoney(money(f.price), true) || checkMoney(money(f.cost), true);
+  const ok = f.name.trim() && f.colour.trim() && Number(f.qty) >= 0 && Number(f.reorder) >= 0 && !priceErr;
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   return (
-    <Dialog title="Add fabric" onClose={onClose}>
+    <Dialog title={`Add fabric · ${BRANCHES[branch].flag} ${BRANCHES[branch].name}`} onClose={onClose}>
       <form
         style={{ display: "grid", gap: 12 }}
         onSubmit={(e) => {
@@ -185,6 +213,7 @@ function AddFabric({ onClose, notify }: { onClose: () => void; notify: (m: strin
             fabric: {
               name: f.name.trim(), colour: f.colour.trim(), nameAr: "", colourAr: "", type: f.type, hex: f.hex,
               qty: Number(f.qty), reorder: Number(f.reorder), unit: f.type === "Thread" ? "spools" : "m", supplierId: f.supplierId,
+              branch, price: money(f.price), cost: money(f.cost),
             },
           });
           notify(`${f.colour} ${f.name} added`);
@@ -208,6 +237,8 @@ function AddFabric({ onClose, notify }: { onClose: () => void; notify: (m: strin
           <label><span className="label">In stock ({f.type === "Thread" ? "spools" : "m"})</span><input className="fld" type="number" min="0" step="0.5" inputMode="decimal" value={f.qty} onChange={set("qty")} /></label>
           <label><span className="label">Reorder at</span><input className="fld" type="number" min="0" step="1" inputMode="numeric" value={f.reorder} onChange={set("reorder")} /></label>
         </div>
+        <PriceFields branch={branch} price={f.price} cost={f.cost} setPrice={(v) => setF({ ...f, price: v })} setCost={(v) => setF({ ...f, cost: v })} />
+        {priceErr && <div className="err" role="alert">{priceErr}</div>}
         <div className="row2">
           <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
           <button className="btn" disabled={!ok}>Add fabric</button>
@@ -221,15 +252,19 @@ function EditFabric({ f, onClose, notify }: { f: Fabric; onClose: () => void; no
   const { d } = useStore();
   const [qty, setQty] = useState(String(f.qty));
   const [reorder, setReorder] = useState(String(f.reorder));
+  const [price, setPrice] = useState(f.price ? String(f.price) : "");
+  const [cost, setCost] = useState(f.cost ? String(f.cost) : "");
   const [sure, setSure] = useState(false);
+  const priceErr = checkMoney(money(price), true) || checkMoney(money(cost), true);
   return (
     <Dialog title={`${f.colour} ${f.name.toLowerCase()}`} onClose={onClose}>
       <form
         style={{ display: "grid", gap: 12 }}
         onSubmit={(e) => {
           e.preventDefault();
-          d({ type: "editFabric", id: f.id, qty: Math.max(0, Number(qty)), reorder: Math.max(0, Number(reorder)) });
-          notify("Stock updated");
+          if (priceErr) return;
+          d({ type: "editFabric", id: f.id, qty: Math.max(0, Number(qty)), reorder: Math.max(0, Number(reorder)), price: money(price), cost: money(cost) });
+          notify("Fabric updated");
           onClose();
         }}
       >
@@ -237,9 +272,11 @@ function EditFabric({ f, onClose, notify }: { f: Fabric; onClose: () => void; no
           <label><span className="label">In stock ({f.unit})</span><input className="fld" type="number" min="0" step="0.5" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} /></label>
           <label><span className="label">Reorder at</span><input className="fld" type="number" min="0" step="1" inputMode="numeric" value={reorder} onChange={(e) => setReorder(e.target.value)} /></label>
         </div>
+        <PriceFields branch={f.branch} price={price} cost={cost} setPrice={setPrice} setCost={setCost} />
+        {priceErr && <div className="err" role="alert">{priceErr}</div>}
         <div className="row2">
           <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
-          <button className="btn">Save</button>
+          <button className="btn" disabled={!!priceErr}>Save</button>
         </div>
         <button
           type="button"
