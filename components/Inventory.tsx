@@ -1,0 +1,301 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { FABRIC_TYPES, SUPPLIERS, fmtQty, statusOf, type Fabric, type FabricType } from "@/lib/data";
+import { useStore } from "@/lib/store";
+import { Dialog, Icon, StatusPill, Swatch } from "./ui";
+
+export default function Inventory({ notify }: { notify: (m: string) => void }) {
+  const { s, d } = useStore();
+  const [types, setTypes] = useState<FabricType[]>([]);
+  const [q, setQ] = useState("");
+  const [dlg, setDlg] = useState<"add" | "record" | Fabric | null>(null);
+
+  const supplierName = (id: string) => SUPPLIERS.find((x) => x.id === id)?.name ?? "";
+  const rows = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    return s.fabrics.filter(
+      (f) =>
+        (types.length === 0 || types.includes(f.type)) &&
+        (!term || `${f.name} ${f.colour} ${f.nameAr} ${f.colourAr} ${supplierName(f.supplierId)}`.toLowerCase().includes(term)),
+    );
+  }, [s.fabrics, types, q]);
+
+  const low = s.fabrics.filter((f) => f.qty < f.reorder);
+  const openOrders = s.orders.filter((o) => o.status === "open");
+  const metres = s.fabrics.filter((f) => f.unit === "m").reduce((a, f) => a + f.qty, 0);
+  const spools = s.fabrics.filter((f) => f.unit === "spools").reduce((a, f) => a + f.qty, 0);
+  const toggle = (t: FabricType) => setTypes((ts) => (ts.includes(t) ? ts.filter((x) => x !== t) : [...ts, t]));
+
+  return (
+    <>
+      <header className="head">
+        <div>
+          <div className="eyebrow">Workroom stock</div>
+          <h1>Fabric inventory</h1>
+          <div className="ar">مخزون الأقمشة</div>
+        </div>
+        <div className="acts">
+          <button className="btn ghost" onClick={() => setDlg("record")}>
+            <Icon name="pen" size={18} /> Record entry
+          </button>
+          <button className="btn" onClick={() => setDlg("add")}>
+            <Icon name="plus" size={18} /> Add fabric
+          </button>
+        </div>
+      </header>
+
+      <section className="tiles" aria-label="Summary">
+        <div className="tile">
+          <span className="lbl">Fabrics tracked</span>
+          <span className="big">{s.fabrics.length}</span>
+          <span className="sub">{fmtQty(metres)} m · {fmtQty(spools)} spools</span>
+        </div>
+        <div className={low.length ? "tile warn" : "tile"}>
+          <span className="lbl">Below reorder level</span>
+          <span className="big">{low.length}</span>
+          <span className="sub">{low.map((f) => `${f.colour} ${f.name.toLowerCase()}`).join(", ") || "All fabrics above reorder level"}</span>
+        </div>
+        <div className="tile">
+          <span className="lbl">On order</span>
+          <span className="big">{openOrders.length}</span>
+          <span className="sub">{fmtQty(openOrders.reduce((a, o) => a + o.qty, 0))} m on the way</span>
+        </div>
+        <div className="tile dark">
+          <span className="lbl">Stock value</span>
+          <span className="big">KWD [total]</span>
+          <span className="sub">At last purchase cost</span>
+        </div>
+      </section>
+
+      <section className="panel" aria-label="Fabrics">
+        <div className="panel-h">
+          <h2 className="sec">All fabrics</h2>
+          <span className="eyebrow">
+            Showing {rows.length} of {s.fabrics.length}
+          </span>
+        </div>
+        <div className="tools">
+          <div className="chips" role="group" aria-label="Filter by fabric type">
+            <button className="chip" aria-pressed={types.length === 0} onClick={() => setTypes([])}>
+              All
+            </button>
+            {FABRIC_TYPES.map((t) => (
+              <button key={t} className="chip" aria-pressed={types.includes(t)} onClick={() => toggle(t)}>
+                {t}
+              </button>
+            ))}
+          </div>
+          <label className="search">
+            <Icon name="search" size={18} />
+            <span className="sr">Search fabrics or suppliers</span>
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search fabric or supplier" />
+          </label>
+        </div>
+        <table className="inv">
+          <thead>
+            <tr>
+              <th>Fabric</th>
+              <th>Type</th>
+              <th className="num">In stock</th>
+              <th className="num">Reorder at</th>
+              <th>Supplier</th>
+              <th>Status</th>
+              <th>
+                <span className="sr">Edit</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((f) => {
+              const st = statusOf(f, s.orders);
+              const pct = Math.min(100, Math.round((f.qty / (f.reorder * 2.5)) * 100));
+              return (
+                <tr key={f.id}>
+                  <td className="f">
+                    <div className="fname">
+                      <Swatch hex={f.hex} />
+                      <div>
+                        <b>
+                          {f.name} · {f.colour}
+                        </b>
+                        <small>
+                          {f.nameAr} {f.colourAr}
+                        </small>
+                      </div>
+                    </div>
+                  </td>
+                  <td data-l="Type">{f.type}</td>
+                  <td className="num" data-l="In stock">
+                    <b>
+                      {fmtQty(f.qty)} {f.unit}
+                    </b>
+                    <div className="bar">
+                      <i className={f.qty < f.reorder ? "low" : ""} style={{ width: `${pct}%` }} />
+                    </div>
+                  </td>
+                  <td className="num" data-l="Reorder at">
+                    {f.reorder} {f.unit}
+                  </td>
+                  <td data-l="Supplier">{supplierName(f.supplierId)}</td>
+                  <td data-l="Status">
+                    <StatusPill s={st} />
+                  </td>
+                  <td data-l="">
+                    <button className="btn ghost sm" onClick={() => setDlg(f)} aria-label={`Edit ${f.colour} ${f.name}`}>
+                      Edit
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {rows.length === 0 && (
+          <div className="empty">
+            No fabrics match.{" "}
+            <button className="btn ghost sm" onClick={() => { setTypes([]); setQ(""); }}>
+              Clear filters
+            </button>
+          </div>
+        )}
+      </section>
+
+      {dlg === "add" && <AddFabric onClose={() => setDlg(null)} notify={notify} />}
+      {dlg === "record" && <RecordEntry onClose={() => setDlg(null)} notify={notify} />}
+      {dlg && typeof dlg === "object" && <EditFabric f={dlg} onClose={() => setDlg(null)} notify={notify} />}
+    </>
+  );
+}
+
+function AddFabric({ onClose, notify }: { onClose: () => void; notify: (m: string) => void }) {
+  const { d } = useStore();
+  const [f, setF] = useState({ name: "", colour: "", type: "Velvet" as FabricType, hex: "#c9a7a0", qty: "0", reorder: "10", supplierId: "s1" });
+  const ok = f.name.trim() && f.colour.trim() && Number(f.qty) >= 0 && Number(f.reorder) >= 0;
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  return (
+    <Dialog title="Add fabric" onClose={onClose}>
+      <form
+        style={{ display: "grid", gap: 12 }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!ok) return;
+          d({
+            type: "addFabric",
+            fabric: {
+              name: f.name.trim(), colour: f.colour.trim(), nameAr: "", colourAr: "", type: f.type, hex: f.hex,
+              qty: Number(f.qty), reorder: Number(f.reorder), unit: f.type === "Thread" ? "spools" : "m", supplierId: f.supplierId,
+            },
+          });
+          notify(`${f.colour} ${f.name} added`);
+          onClose();
+        }}
+      >
+        <label><span className="label">Fabric</span><input className="fld" value={f.name} onChange={set("name")} placeholder="Velvet" required /></label>
+        <div className="grid2">
+          <label><span className="label">Colour name</span><input className="fld" value={f.colour} onChange={set("colour")} placeholder="Ruby" required /></label>
+          <label><span className="label">Swatch</span><input className="fld" type="color" value={f.hex} onChange={set("hex")} style={{ padding: 4 }} /></label>
+        </div>
+        <div className="grid2">
+          <label><span className="label">Type</span>
+            <select className="fld" value={f.type} onChange={set("type")}>{FABRIC_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
+          </label>
+          <label><span className="label">Supplier</span>
+            <select className="fld" value={f.supplierId} onChange={set("supplierId")}>{SUPPLIERS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+          </label>
+        </div>
+        <div className="grid2">
+          <label><span className="label">In stock ({f.type === "Thread" ? "spools" : "m"})</span><input className="fld" type="number" min="0" step="0.5" inputMode="decimal" value={f.qty} onChange={set("qty")} /></label>
+          <label><span className="label">Reorder at</span><input className="fld" type="number" min="0" step="1" inputMode="numeric" value={f.reorder} onChange={set("reorder")} /></label>
+        </div>
+        <div className="row2">
+          <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
+          <button className="btn" disabled={!ok}>Add fabric</button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function EditFabric({ f, onClose, notify }: { f: Fabric; onClose: () => void; notify: (m: string) => void }) {
+  const { d } = useStore();
+  const [qty, setQty] = useState(String(f.qty));
+  const [reorder, setReorder] = useState(String(f.reorder));
+  const [sure, setSure] = useState(false);
+  return (
+    <Dialog title={`${f.colour} ${f.name.toLowerCase()}`} onClose={onClose}>
+      <form
+        style={{ display: "grid", gap: 12 }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          d({ type: "editFabric", id: f.id, qty: Math.max(0, Number(qty)), reorder: Math.max(0, Number(reorder)) });
+          notify("Stock updated");
+          onClose();
+        }}
+      >
+        <div className="grid2">
+          <label><span className="label">In stock ({f.unit})</span><input className="fld" type="number" min="0" step="0.5" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} /></label>
+          <label><span className="label">Reorder at</span><input className="fld" type="number" min="0" step="1" inputMode="numeric" value={reorder} onChange={(e) => setReorder(e.target.value)} /></label>
+        </div>
+        <div className="row2">
+          <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
+          <button className="btn">Save</button>
+        </div>
+        <button
+          type="button"
+          className={sure ? "btn red" : "btn ghost"}
+          onClick={() => {
+            if (!sure) return setSure(true);
+            d({ type: "deleteFabric", id: f.id });
+            notify("Fabric removed");
+            onClose();
+          }}
+        >
+          {sure ? "Tap again to remove this fabric" : "Remove fabric"}
+        </button>
+      </form>
+    </Dialog>
+  );
+}
+
+function RecordEntry({ onClose, notify }: { onClose: () => void; notify: (m: string) => void }) {
+  const { s, d } = useStore();
+  const [kind, setKind] = useState<"used" | "received">("used");
+  const [fabricId, setFabricId] = useState(s.fabrics[0]?.id ?? "");
+  const [qty, setQty] = useState("");
+  const f = s.fabrics.find((x) => x.id === fabricId);
+  const n = Number(qty);
+  const ok = f && n > 0;
+  return (
+    <Dialog title="Record entry" onClose={onClose}>
+      <form
+        style={{ display: "grid", gap: 12 }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!ok) return;
+          // Admin entries are approved straight away.
+          d({ type: "saveEntry", entry: { kind, fabricId, qty: n, note: "", by: "admin" }, approved: true });
+          notify(kind === "used" ? `${fmtQty(n)} ${f!.unit} taken off ${f!.colour}` : `${fmtQty(n)} ${f!.unit} added to ${f!.colour}`);
+          onClose();
+        }}
+      >
+        <div className="seg" role="group" aria-label="What happened">
+          <button type="button" aria-pressed={kind === "used"} onClick={() => setKind("used")}>Fabric used</button>
+          <button type="button" aria-pressed={kind === "received"} onClick={() => setKind("received")}>Fabric received</button>
+        </div>
+        <label><span className="label">Fabric</span>
+          <select className="fld" value={fabricId} onChange={(e) => setFabricId(e.target.value)}>
+            {s.fabrics.map((x) => <option key={x.id} value={x.id}>{x.name} · {x.colour} ({fmtQty(x.qty)} {x.unit} left)</option>)}
+          </select>
+        </label>
+        <label><span className="label">How much ({f?.unit ?? "m"})</span>
+          <input className="fld" type="number" min="0" step="0.5" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} placeholder="e.g. 2.5" />
+        </label>
+        <div className="row2">
+          <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
+          <button className="btn" disabled={!ok}>Save</button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

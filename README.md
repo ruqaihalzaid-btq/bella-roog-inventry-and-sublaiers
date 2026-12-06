@@ -2,9 +2,30 @@
 
 Design for the boutique's fabric stock and supplier tracking.
 
-Live design canvas: https://claude.ai/artifact/BSGjnvz5vCzvKvnp5oQoGi
+- Working app (Next.js): https://claude.ai/artifact/YPTGio6UFTAQJf27SKR8Kx
+- Design canvas: https://claude.ai/artifact/BSGjnvz5vCzvKvnp5oQoGi
 
-## Screens (`design/`)
+## The app
+
+A Next.js app (static export). Switch between **Admin** and **User 1–3** at the top.
+
+- Input users record fabric used or received (English or Arabic) and see stock left.
+- The admin approves or rejects entries (approving updates stock), adds and edits fabrics,
+  creates purchase orders and marks them received.
+- Data is kept in each browser only (localStorage); there is no shared database yet.
+
+```bash
+npm install
+npm run dev      # http://localhost:3000
+npm run build    # static site in out/
+```
+
+`scripts/relative-paths.mjs` runs after the build so the site works from any folder
+(it renames `_next` to `assets`, which the artifact host requires).
+
+Code: `app/` (layout, styles), `components/` (screens), `lib/` (sample data and state).
+
+## Design screens (`design/`)
 - `Main.dc.html` — Fabric inventory (admin, laptop/tablet/phone)
 - `Suppliers.dc.html` — Suppliers and reorder alert (admin)
 - `Team.dc.html` — Team & access: 1 admin, 3 input-only users
