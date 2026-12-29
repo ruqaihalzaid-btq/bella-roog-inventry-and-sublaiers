@@ -84,14 +84,18 @@ export function readCard(raw: Line[]): CardFields {
 
 /* ---------- Fabric label ---------- */
 
-// The first match wins, so "satin lining" is Lining and "silk velvet" is Velvet.
+// The first match wins, so "satin lining" is Lining, "silk velvet" is Velvet and "silk crepe" is Silk.
 const TYPES: [FabricType, RegExp][] = [
   ["Lining", word("lining|بطانة|بطانه")],
   ["Thread", word("threads?|yarns?|spools?|خيط|خيوط")],
   ["Velvet", word("velvets?|velour|velluto|kadife|مخمل|قطيفة|قطيفه")],
   ["Chiffon", word("chiffon|georgette|شيفون|جورجيت")],
+  ["Lace", word("lace|guipure|dentelle|دانتيل|جيبور")],
   ["Linen", word("linen|flax|lino|كتان")],
   ["Silk", word("silk|seta|mulberry|حرير")],
+  ["Satin", word("satin|ساتان")],
+  ["Crepe", word("cr[eê]pe|كريب")],
+  ["Cotton", word("cotton|poplin|قطن|قطني")],
 ];
 const FABRIC_WORD = word("velvet|velour|chiffon|georgette|linen|silk|crepe|crêpe|satin|organza|tulle|lace|cotton|wool|lining|thread|yarn|jacquard|brocade|taffeta|مخمل|قطيفة|شيفون|كتان|حرير|كريب|ساتان|أورجانزا|اورجانزا|تول|دانتيل|قطن|صوف|بطانة|خيط|خيوط|جاكار");
 

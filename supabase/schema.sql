@@ -332,7 +332,7 @@ begin
 
   d := r.data;
   t := d ->> 'type';
-  if t is not null and t not in ('Velvet', 'Silk', 'Chiffon', 'Linen', 'Lining', 'Thread') then raise exception 'Unknown fabric type'; end if;
+  if t is not null and t not in ('Velvet', 'Silk', 'Chiffon', 'Linen', 'Cotton', 'Satin', 'Crepe', 'Lace', 'Lining', 'Thread') then raise exception 'Unknown fabric type'; end if;
   if d ? 'hex' and (d ->> 'hex') !~ '^#[0-9a-fA-F]{6}$' then raise exception 'Swatch colour is not valid'; end if;
   if d ? 'qty' then
     begin q := (d ->> 'qty')::numeric; exception when others then raise exception 'Stock is not a number'; end;

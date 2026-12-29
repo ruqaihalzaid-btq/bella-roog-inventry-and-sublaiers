@@ -382,3 +382,14 @@ test("someone waiting for access can't make themselves admin", async () => {
   await as("stranger", "update profiles set role = 'admin' where id = $1", [ids.stranger]);
   assert.equal((await rows(null, "select role from profiles where id = $1", [ids.stranger]))[0].role, "pending");
 });
+
+test("the database accepts every fabric type the app offers, and no others", async () => {
+  const FABRIC_TYPES = readFileSync(new URL("../lib/data.ts", import.meta.url), "utf8").match(/FABRIC_TYPES: FabricType\[\] = \[(.+?)\]/)[1].match(/\w+/g);
+  assert.ok(FABRIC_TYPES.includes("Lace"));
+  for (const type of [...FABRIC_TYPES, "Plastic"]) {
+    await as("u1", "insert into fabric_requests (kind, data) values ('add', $1)", [{ name: "Type test", colour: type, type }]);
+    const [r] = await rows("admin", "select id from fabric_requests where data ->> 'name' = 'Type test' and data ->> 'colour' = $1", [type]);
+    if (type === "Plastic") await fails("admin", "select review_request($1, true)", [r.id], /Unknown fabric type/);
+    else await as("admin", "select review_request($1, true)", [r.id]);
+  }
+});

@@ -11,7 +11,7 @@ import { ScanField } from "./Barcode";
 import { PhotoReader } from "./PhotoReader";
 import { fillForm, labelForm, readLabel } from "@/lib/photoText";
 
-const TYPE_AR: Record<FabricType, string> = { Velvet: "مخمل", Silk: "حرير", Chiffon: "شيفون", Linen: "كتان", Lining: "بطانة", Thread: "خيوط" };
+const TYPE_AR: Record<FabricType, string> = { Velvet: "مخمل", Silk: "حرير", Chiffon: "شيفون", Linen: "كتان", Cotton: "قطن", Satin: "ساتان", Crepe: "كريب", Lace: "دانتيل", Lining: "بطانة", Thread: "خيوط" };
 
 const T = {
   en: {

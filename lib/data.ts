@@ -1,7 +1,7 @@
 import { makeBarcode } from "./barcode";
 
-export type FabricType = "Velvet" | "Silk" | "Chiffon" | "Linen" | "Lining" | "Thread";
-export const FABRIC_TYPES: FabricType[] = ["Velvet", "Silk", "Chiffon", "Linen", "Lining", "Thread"];
+export type FabricType = "Velvet" | "Silk" | "Chiffon" | "Linen" | "Cotton" | "Satin" | "Crepe" | "Lace" | "Lining" | "Thread";
+export const FABRIC_TYPES: FabricType[] = ["Velvet", "Silk", "Chiffon", "Linen", "Cotton", "Satin", "Crepe", "Lace", "Lining", "Thread"];
 
 /** Sales branches. Each has its own stock and currency (both currencies use 3 decimals). */
 export type Branch = "kw" | "bh";

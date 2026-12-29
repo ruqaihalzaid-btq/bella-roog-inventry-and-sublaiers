@@ -44,9 +44,9 @@ test("velvet with silk content stays velvet", () => {
   assert.equal(readLabel(L("Velvet Royal", "Composition: 18% silk 82% viscose")).type, "Velvet");
 });
 test("a fabric we have no type for is left for the person to choose", () => {
-  const f = readLabel(L("Article: Cotton poplin", "Colour: White"));
+  const f = readLabel(L("Article: Wool flannel", "Colour: White"));
   assert.equal(f.type, undefined);
-  assert.equal(f.name, "Cotton poplin");
+  assert.equal(f.name, "Wool flannel");
 });
 test("nothing useful gives nothing", () => {
   assert.deepEqual(readCard(L("~~", "..")), {});
@@ -57,4 +57,9 @@ test("a second photo replaces the first one's details but keeps what was typed",
   const first = { name: "A", email: "a@a.example" };
   const form = { ...blank, ...first, place: "typed" };
   assert.deepEqual(fillForm(form, blank, first, { name: "B", phone: "1" }), { name: "B", email: "", phone: "1", place: "typed" });
+});
+test("cotton, satin, crepe and lace, in English and Arabic", () => {
+  const type = (t) => readLabel(L(t)).type;
+  assert.deepEqual(["Cotton poplin", "Satin", "CREPE", "French lace", "Cotton lace", "Silk crepe", "Satin lining"].map(type), ["Cotton", "Satin", "Crepe", "Lace", "Lace", "Silk", "Lining"]);
+  assert.deepEqual(["قطن", "ساتان", "كريب", "دانتيل"].map(type), ["Cotton", "Satin", "Crepe", "Lace"]);
 });
