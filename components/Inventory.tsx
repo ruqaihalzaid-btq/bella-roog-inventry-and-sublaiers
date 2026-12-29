@@ -1,11 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { BRANCHES, FABRIC_TYPES, SUPPLIERS, checkMoney, fmtMoney, fmtQty, statusOf, type Branch, type Fabric, type FabricType } from "@/lib/data";
+import { useMemo, useRef, useState } from "react";
+import { BRANCHES, FABRIC_TYPES, checkMoney, fmtMoney, fmtQty, statusOf, type Branch, type Fabric, type FabricType } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { Dialog, Icon, Price, StatusPill, Swatch } from "./ui";
 import { Barcode, PrintLabels } from "./Barcode";
 import { cleanCode } from "@/lib/barcode";
+import { PhotoReader } from "./PhotoReader";
+import { fillForm, labelForm, readLabel } from "@/lib/photoText";
 
 /** Sale price and supplier price fields, in the branch's currency. */
 function PriceFields({ branch, price, cost, setPrice, setCost }: {
@@ -34,7 +36,7 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
   const [dlg, setDlg] = useState<"add" | "record" | Fabric | null>(null);
   const [printing, setPrinting] = useState<Fabric[] | null>(null);
 
-  const supplierName = (id: string) => SUPPLIERS.find((x) => x.id === id)?.name ?? "";
+  const supplierName = (id: string) => s.suppliers.find((x) => x.id === id)?.name ?? "";
   const rows = useMemo(() => {
     const term = q.trim().toLowerCase();
     return s.fabrics.filter(
@@ -44,7 +46,7 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
           `${f.name} ${f.colour} ${f.nameAr} ${f.colourAr} ${supplierName(f.supplierId)}`.toLowerCase().includes(term) ||
           (cleanCode(term).length >= 4 && f.barcode.includes(cleanCode(term)))),
     );
-  }, [s.fabrics, types, q]);
+  }, [s.fabrics, s.suppliers, types, q]);
 
   const low = s.fabrics.filter((f) => f.qty < f.reorder);
   const openOrders = s.orders.filter((o) => o.status === "open");
@@ -219,10 +221,12 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
 }
 
 function AddFabric({ onClose, notify }: { onClose: () => void; notify: (m: string) => void }) {
-  const { d, branch } = useStore();
-  const [f, setF] = useState({ name: "", colour: "", type: "Velvet" as FabricType, hex: "#c9a7a0", qty: "0", reorder: "10", supplierId: "s1", price: "", cost: "" });
+  const { s, d, branch } = useStore();
+  const lastPhoto = useRef<ReturnType<typeof labelForm>>({});
+  const blank = { name: "", colour: "", type: "Velvet" as FabricType, hex: "#c9a7a0", qty: "0", reorder: "10", supplierId: s.suppliers[0]?.id ?? "", nameAr: "", colourAr: "", price: "", cost: "" };
+  const [f, setF] = useState(blank);
   const priceErr = checkMoney(money(f.price), true) || checkMoney(money(f.cost), true);
-  const ok = f.name.trim() && f.colour.trim() && Number(f.qty) >= 0 && Number(f.reorder) >= 0 && !priceErr;
+  const ok = f.name.trim() && f.colour.trim() && f.supplierId && Number(f.qty) >= 0 && Number(f.reorder) >= 0 && !priceErr;
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   return (
     <Dialog title={`Add fabric · ${BRANCHES[branch].flag} ${BRANCHES[branch].name}`} onClose={onClose}>
@@ -234,7 +238,7 @@ function AddFabric({ onClose, notify }: { onClose: () => void; notify: (m: strin
           d({
             type: "addFabric",
             fabric: {
-              name: f.name.trim(), colour: f.colour.trim(), nameAr: "", colourAr: "", type: f.type, hex: f.hex,
+              name: f.name.trim(), colour: f.colour.trim(), nameAr: f.nameAr.trim(), colourAr: f.colourAr.trim(), type: f.type, hex: f.hex,
               qty: Number(f.qty), reorder: Number(f.reorder), unit: f.type === "Thread" ? "spools" : "m", supplierId: f.supplierId,
               branch, price: money(f.price), cost: money(f.cost),
             },
@@ -243,17 +247,34 @@ function AddFabric({ onClose, notify }: { onClose: () => void; notify: (m: strin
           onClose();
         }}
       >
+        <PhotoReader
+          what="Read fabric label"
+          hint="Take a photo of the label or invoice line. It fills in the type, name, colour and metres."
+          onLines={(lines) => {
+            const r = readLabel(lines);
+            const last = lastPhoto.current;
+            const found = labelForm(r);
+            lastPhoto.current = found;
+            setF((o) => fillForm(o, blank, last, found));
+            return [r.type && "type", r.name && "name", r.colour && "colour", r.qty !== undefined && "stock"].filter((x): x is string => !!x);
+          }}
+          missing={(found) => (found.length && !found.includes("type") ? "The type wasn't on the label: choose it below." : "")}
+        />
         <label><span className="label">Fabric</span><input className="fld" value={f.name} onChange={set("name")} placeholder="Velvet" required /></label>
         <div className="grid2">
           <label><span className="label">Colour name</span><input className="fld" value={f.colour} onChange={set("colour")} placeholder="Ruby" required /></label>
           <label><span className="label">Swatch</span><input className="fld" type="color" value={f.hex} onChange={set("hex")} style={{ padding: 4 }} /></label>
         </div>
         <div className="grid2">
+          <label><span className="label">Arabic fabric name (optional)</span><input className="fld" dir="rtl" lang="ar" value={f.nameAr} onChange={set("nameAr")} maxLength={60} /></label>
+          <label><span className="label">Arabic colour name (optional)</span><input className="fld" dir="rtl" lang="ar" value={f.colourAr} onChange={set("colourAr")} maxLength={60} /></label>
+        </div>
+        <div className="grid2">
           <label><span className="label">Type</span>
             <select className="fld" value={f.type} onChange={set("type")}>{FABRIC_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
           </label>
           <label><span className="label">Supplier</span>
-            <select className="fld" value={f.supplierId} onChange={set("supplierId")}>{SUPPLIERS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+            <select className="fld" value={f.supplierId} onChange={set("supplierId")}>{s.suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
           </label>
         </div>
         <div className="grid2">

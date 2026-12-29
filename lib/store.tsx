@@ -3,15 +3,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import {
-  FABRICS, PEOPLE, REQUEST_FIELDS, checkFields, checkMoney, seedEntries, seedOrders, seedRequests, seedSales, unitFor,
-  type Branch, type Entry, type Fabric, type FabricFields, type FabricRequest, type Order, type Person, type Sale,
+  FABRICS, PEOPLE, REQUEST_FIELDS, SUPPLIERS, checkFields, checkMoney, checkSupplier, seedEntries, seedOrders, seedRequests, seedSales, unitFor,
+  type Branch, type Entry, type Fabric, type FabricFields, type FabricRequest, type Order, type Person, type Sale, type Supplier, type SupplierFields,
 } from "./data";
 import { fetchAll, remote } from "./remote";
 import { nextBarcode } from "./barcode";
 import { isShared, supabase } from "./supabase";
 
 type State = {
-  fabrics: Fabric[]; entries: Entry[]; requests: FabricRequest[]; orders: Order[]; people: Person[]; sales: Sale[];
+  fabrics: Fabric[]; entries: Entry[]; requests: FabricRequest[]; orders: Order[]; people: Person[]; sales: Sale[]; suppliers: Supplier[];
   userId: string; lang: "en" | "ar";
   /** The branch the admin is looking at. Input users always see their own branch. */
   branch: Branch;
@@ -35,6 +35,9 @@ export type Action =
   | { type: "deleteSale"; id: string }
   | { type: "viewBranch"; branch: Branch }
   | { type: "setPersonBranch"; id: string; branch: Branch }
+  | { type: "addSupplier"; supplier: SupplierFields }
+  | { type: "editSupplier"; id: string; supplier: SupplierFields }
+  | { type: "deleteSupplier"; id: string }
   | { type: "reset" };
 
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -42,11 +45,11 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 function fresh(): State {
   const now = Date.now();
   return {
-    fabrics: FABRICS, entries: seedEntries(now), requests: seedRequests(now), orders: seedOrders(now), people: PEOPLE, sales: seedSales(now),
+    fabrics: FABRICS, entries: seedEntries(now), requests: seedRequests(now), orders: seedOrders(now), people: PEOPLE, sales: seedSales(now), suppliers: SUPPLIERS,
     userId: "admin", lang: "en", branch: "kw",
   };
 }
-const empty: State = { fabrics: [], entries: [], requests: [], orders: [], people: [], sales: [], userId: "", lang: "en", branch: "kw" };
+const empty: State = { fabrics: [], entries: [], requests: [], orders: [], people: [], sales: [], suppliers: [], userId: "", lang: "en", branch: "kw" };
 
 function addQty(fabrics: Fabric[], id: string, delta: number): Fabric[] {
   return fabrics.map((f) => (f.id === id ? { ...f, qty: Math.max(0, Math.round((f.qty + delta) * 10) / 10) } : f));
@@ -133,6 +136,15 @@ function reducer(s: State, a: Action): State {
       return { ...s, branch: a.branch };
     case "setPersonBranch":
       return { ...s, people: s.people.map((p) => (p.id === a.id ? { ...p, branch: a.branch } : p)) };
+    case "addSupplier":
+      if (checkSupplier(a.supplier)) return s;
+      return { ...s, suppliers: [...s.suppliers, { ...a.supplier, id: uid() }] };
+    case "editSupplier":
+      if (checkSupplier(a.supplier)) return s;
+      return { ...s, suppliers: s.suppliers.map((x) => (x.id === a.id ? { ...a.supplier, id: x.id } : x)) };
+    case "deleteSupplier":
+      if (s.fabrics.some((f) => f.supplierId === a.id)) return s;
+      return { ...s, suppliers: s.suppliers.filter((x) => x.id !== a.id) };
     case "reset":
       return { ...fresh(), userId: s.userId, lang: s.lang, branch: s.branch };
   }
@@ -175,6 +187,14 @@ async function runRemote(a: Action) {
       return remote.deleteSale(a.id);
     case "setPersonBranch":
       return remote.setPersonBranch(a.id, a.branch);
+    case "addSupplier":
+    case "editSupplier": {
+      const err = checkSupplier(a.supplier);
+      if (err) throw new Error(err);
+      return remote.saveSupplier(a.type === "editSupplier" ? a.id : null, a.supplier);
+    }
+    case "deleteSupplier":
+      return remote.deleteSupplier(a.id);
   }
 }
 
@@ -285,6 +305,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, later)
       .on("postgres_changes", { event: "*", schema: "public", table: "sales" }, later)
       .on("postgres_changes", { event: "*", schema: "public", table: "fabric_costs" }, later)
+      .on("postgres_changes", { event: "*", schema: "public", table: "suppliers" }, later)
       .subscribe();
     const onFocus = () => refresh();
     window.addEventListener("focus", onFocus);

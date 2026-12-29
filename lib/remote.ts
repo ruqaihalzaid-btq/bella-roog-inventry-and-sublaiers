@@ -1,4 +1,4 @@
-import type { Branch, Entry, Fabric, FabricFields, FabricRequest, FabricType, Order, Person, Sale } from "./data";
+import type { Branch, Entry, Fabric, FabricFields, FabricRequest, FabricType, Order, Person, Sale, Supplier, SupplierFields } from "./data";
 import { phoneFromLogin, showPhone } from "./phone";
 import { supabase } from "./supabase";
 
@@ -42,6 +42,10 @@ const toSale = (r: Row): Sale => ({
 const toOrder = (r: Row): Order => ({
   id: String(r.id), fabricId: String(r.fabric_id), qty: num(r.qty), at: time(r.at), status: r.status === "received" ? "received" : "open",
 });
+const toSupplier = (r: Row): Supplier => ({
+  id: String(r.id), name: String(r.name), place: String(r.place ?? ""), leadTime: String(r.lead_time ?? ""), minOrder: String(r.min_order ?? ""),
+  contact: String(r.contact ?? ""), phone: String(r.phone ?? ""), email: String(r.email ?? ""),
+});
 const toPerson = (r: Row): Person => ({
   id: String(r.id), name: String(r.name || r.email || "Unnamed"), nameAr: String(r.name || r.email || ""),
   role: r.role as Person["role"], branch: branchOf(r.branch), contact: showPhone(String(r.phone ?? "")) || showPhone(phoneFromLogin(String(r.email ?? ""))) || String(r.email ?? ""),
@@ -62,7 +66,7 @@ export async function fetchAll() {
   const since = new Date();
   since.setMonth(since.getMonth() - 1, 1);
   since.setHours(0, 0, 0, 0);
-  const [f, e, o, p, r, x, k] = await Promise.all([
+  const [f, e, o, p, r, x, k, u] = await Promise.all([
     c.from("fabrics").select("*").order("created_at"),
     c.from("entries").select("*").order("at", { ascending: false }).limit(200),
     c.from("orders").select("*").order("at", { ascending: false }).limit(100),
@@ -70,9 +74,11 @@ export async function fetchAll() {
     c.from("fabric_requests").select("*").order("at", { ascending: false }).limit(200),
     c.from("sales").select("*").gte("at", since.toISOString()).order("at", { ascending: false }).limit(5000),
     c.from("fabric_costs").select("*"), // empty unless you are the admin
+    c.from("suppliers").select("*").order("created_at").order("id"), // admin only too
   ]);
   const costs = new Map((check(k) ?? []).map((row: Row) => [String(row.fabric_id), num(row.cost)]));
   return {
+    suppliers: (check(u) ?? []).map(toSupplier),
     sales: (check(x) ?? []).map(toSale),
     fabrics: (check(f) ?? []).map((row: Row) => toFabric(row, costs)),
     entries: (check(e) ?? []).map(toEntry),
@@ -112,6 +118,13 @@ export const remote = {
     check(await db().from("fabric_requests").insert({ kind, fabric_id: fabricId, data: toDbData(data) })),
   reviewRequest: async (id: string, ok: boolean, supplierId?: string, reorder?: number) =>
     check(await db().rpc("review_request", { request_id: id, ok, supplier: supplierId ?? null, reorder_level: reorder ?? null })),
+  saveSupplier: async (id: string | null, x: SupplierFields) => {
+    const row = {
+      name: x.name, place: x.place, lead_time: x.leadTime, min_order: x.minOrder, contact: x.contact, phone: x.phone, email: x.email,
+    };
+    check(id ? await db().from("suppliers").update(row).eq("id", id) : await db().from("suppliers").insert(row));
+  },
+  deleteSupplier: async (id: string) => check(await db().from("suppliers").delete().eq("id", id)),
   setPassword: async (id: string, password: string) => check(await db().rpc("set_password", { person: id, new_password: password })),
   setRole: async (id: string, role: Person["role"]) => check(await db().from("profiles").update({ role }).eq("id", id)),
 };

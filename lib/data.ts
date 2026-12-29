@@ -54,8 +54,20 @@ export type Supplier = {
   place: string;
   leadTime: string;
   minOrder: string;
+  /** The person to ask for. */
   contact: string;
+  phone: string;
+  email: string;
 };
+export type SupplierFields = Omit<Supplier, "id">;
+
+/** Check supplier details; returns an error message or "". */
+export function checkSupplier(x: SupplierFields): string {
+  if (!x.name.trim()) return "Enter the supplier's name";
+  if (x.phone.trim() && x.phone.replace(/[^0-9٠-٩]/g, "").length < 7) return "That phone number is too short";
+  if (x.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.email.trim())) return "That email doesn't look right";
+  return "";
+}
 
 export type Role = "admin" | "input" | "pending";
 export type Person = { id: string; name: string; nameAr: string; role: Role; contact: string; branch: Branch };
@@ -124,10 +136,10 @@ export type Order = {
 };
 
 export const SUPPLIERS: Supplier[] = [
-  { id: "s1", name: "[Velvet mill]", place: "[City, country]", leadTime: "[x] weeks", minOrder: "[x] m", contact: "[phone or email]" },
-  { id: "s2", name: "[Silk house]", place: "[City, country]", leadTime: "[x] weeks", minOrder: "[x] m", contact: "[phone or email]" },
-  { id: "s3", name: "[Linen weaver]", place: "[City, country]", leadTime: "[x] weeks", minOrder: "[x] m", contact: "[phone or email]" },
-  { id: "s4", name: "[Trim supplier]", place: "[City, country]", leadTime: "[x] weeks", minOrder: "[x] spools", contact: "[phone or email]" },
+  { id: "s1", name: "[Velvet mill]", place: "[City, country]", leadTime: "[x] weeks", minOrder: "[x] m", contact: "", phone: "", email: "" },
+  { id: "s2", name: "[Silk house]", place: "[City, country]", leadTime: "[x] weeks", minOrder: "[x] m", contact: "", phone: "", email: "" },
+  { id: "s3", name: "[Linen weaver]", place: "[City, country]", leadTime: "[x] weeks", minOrder: "[x] m", contact: "", phone: "", email: "" },
+  { id: "s4", name: "[Trim supplier]", place: "[City, country]", leadTime: "[x] weeks", minOrder: "[x] spools", contact: "", phone: "", email: "" },
 ];
 
 // Sample prices are placeholders: replace them with real ones.
@@ -196,7 +208,7 @@ export const PERMISSIONS: [string, boolean, boolean][] = [
   ["Add, edit or delete fabrics directly", true, false],
   ["Set reorder levels and suppliers", true, false],
   ["Approve or reject entries", true, false],
-  ["Manage suppliers and orders", true, false],
+  ["Manage suppliers, their contacts and orders", true, false],
   ["Invite or remove users", true, false],
   ["Set a new password for someone", true, false],
 ];

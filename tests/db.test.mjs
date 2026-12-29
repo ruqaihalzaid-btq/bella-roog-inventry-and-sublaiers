@@ -354,3 +354,21 @@ test("every fabric gets its own valid barcode, and it never changes", async () =
   assert.equal((await rows("u1", "select colour from fabrics where barcode = $1", [kwCode]))[0].colour, "Ruby");
   assert.equal((await rows("u1", "select * from fabrics where barcode = $1", [bhCode])).length, 0);
 });
+
+test("only the admin sees and changes suppliers and their contacts", async () => {
+  assert.equal((await rows("admin", "select * from suppliers")).length, 4, "running the schema twice adds them once");
+  await as("admin", "insert into suppliers (name, contact, phone, email) values ('Al Noor', 'Sara', '+965 5000 1234', 'info@alnoor.example')");
+  const [x] = await rows("admin", "select * from suppliers where name = 'Al Noor'");
+  await as("admin", "update suppliers set phone = '+965 5000 9999' where id = $1", [x.id]);
+  assert.equal((await rows("admin", "select phone from suppliers where id = $1", [x.id]))[0].phone, "+965 5000 9999");
+
+  for (const who of ["u1", "u3", "stranger", "anon"]) assert.equal((await rows(who, "select * from suppliers")).length, 0, `${who} sees none`);
+  await fails("u1", "insert into suppliers (name) values ('Mine')", [], /row-level security/);
+  await as("u1", "update suppliers set phone = '1' where id = $1", [x.id]);
+  assert.equal((await rows("admin", "select phone from suppliers where id = $1", [x.id]))[0].phone, "+965 5000 9999");
+
+  await fails("admin", "insert into suppliers (name) values ('  ')", [], /check constraint/);
+  await fails("admin", "delete from suppliers where id = 's1'", [], /foreign key/);
+  await as("admin", "delete from suppliers where id = $1", [x.id]);
+  assert.equal((await rows("admin", "select * from suppliers where id = $1", [x.id])).length, 0);
+});

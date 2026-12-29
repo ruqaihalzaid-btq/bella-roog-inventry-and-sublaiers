@@ -21,6 +21,13 @@ A Next.js app (static export). Switch between **Admin** and **User 1–3** at th
   never changed; numbers start with 21 for Kuwait and 22 for Bahrain). The admin prints labels from
   Inventory (all, filtered, or one fabric). Scan with a USB/Bluetooth scanner or type the number into
   the search box, or on staff phones use the scan field (and the camera button where the phone supports it).
+- **Suppliers:** the admin adds and edits suppliers with a contact person, phone and email (tap to call
+  or write). Only the admin can see them. A supplier that still has fabrics can't be removed.
+- **Photo reader:** in Add supplier, **Read business card** fills in the name, contact person, phone,
+  email and place. In Add fabric (and New fabric for input users), **Read fabric label** fills in the
+  type, name, colour and metres. It reads printed English and Arabic text; it cannot tell a fabric's type
+  from the cloth itself. Photos are read on the device and are never uploaded or saved. Always check
+  the details before saving. The first use downloads about 9 MB.
 - Input users record fabric used or received (English or Arabic) and see stock left.
 - Input users can also **suggest a new fabric** or **a change to a fabric** (name, colour, type,
   swatch, stock). Nothing changes until the admin approves it on the Team page; when approving a
@@ -71,11 +78,13 @@ For local development put the same two values in `.env.local` as
 npm install
 npm run dev      # http://localhost:3000
 npm run build    # static site in out/
+npm test         # all checks (photo text and database rules)
 npm run test:db  # checks the database rules on a real Postgres (no Supabase needed)
 ```
 
 Every push to `main` rebuilds and publishes the website (`.github/workflows/deploy.yml`, GitHub Pages).
 
+`scripts/ocr-files.mjs` copies the photo reader (Tesseract) into `public/ocr` before each build.
 `scripts/relative-paths.mjs` runs after the build so the site works from any folder
 (it renames `_next` to `assets`, which the artifact host requires).
 

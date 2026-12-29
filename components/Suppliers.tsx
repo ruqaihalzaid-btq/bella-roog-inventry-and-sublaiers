@@ -1,20 +1,23 @@
 "use client";
 
-import { useState } from "react";
-import { SUPPLIERS, fmtQty, statusOf } from "@/lib/data";
+import { useRef, useState } from "react";
+import { checkSupplier, fmtQty, statusOf, type Supplier, type SupplierFields } from "@/lib/data";
+import { fillForm, readCard } from "@/lib/photoText";
 import { useStore } from "@/lib/store";
-import { Icon, Swatch } from "./ui";
+import { PhotoReader } from "./PhotoReader";
+import { Dialog, Icon, Swatch } from "./ui";
 
 export default function Suppliers({ notify }: { notify: (m: string) => void }) {
   const { s, d } = useStore();
   const [shown, setShown] = useState<string | null>(null);
+  const [dlg, setDlg] = useState<"add" | Supplier | null>(null);
 
   // Fabrics under their reorder level with no open order yet.
   const needs = s.fabrics.filter((f) => f.qty < f.reorder && !s.orders.some((o) => o.fabricId === f.id && o.status === "open"));
   const [pickId, setPickId] = useState<string>("");
   const pick = needs.find((f) => f.id === pickId) ?? needs[0];
   const [qty, setQty] = useState("40");
-  const sup = pick ? SUPPLIERS.find((x) => x.id === pick.supplierId) : undefined;
+  const sup = pick ? s.suppliers.find((x) => x.id === pick.supplierId) : undefined;
 
   const order = (fabricId: string, n: number) => {
     const f = s.fabrics.find((x) => x.id === fabricId);
@@ -31,11 +34,16 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
           <h1>Suppliers</h1>
           <div className="ar">الموردون</div>
         </div>
+        <div className="acts">
+          <button className="btn" onClick={() => setDlg("add")}>
+            <Icon name="plus" size={18} /> Add supplier
+          </button>
+        </div>
       </header>
 
       <div className="sup-grid">
         <section className="cards" aria-label="Suppliers">
-          {SUPPLIERS.map((x) => {
+          {s.suppliers.map((x) => {
             const fabrics = s.fabrics.filter((f) => f.supplierId === x.id);
             const open = s.orders.filter((o) => o.status === "open" && fabrics.some((f) => f.id === o.fabricId)).length;
             const lowOne = fabrics.find((f) => statusOf(f, s.orders) === "low" || statusOf(f, s.orders) === "out");
@@ -63,12 +71,22 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
                   ))}
                 </div>
                 <dl className="facts">
-                  <div><dt>Lead time</dt><dd>{x.leadTime}</dd></div>
-                  <div><dt>Min. order</dt><dd>{x.minOrder}</dd></div>
+                  <div><dt>Lead time</dt><dd>{x.leadTime || "—"}</dd></div>
+                  <div><dt>Min. order</dt><dd>{x.minOrder || "—"}</dd></div>
                 </dl>
-                {shown === x.id && <div className="place">Contact: {x.contact}</div>}
+                {shown === x.id && (
+                  <div className="contact">
+                    {x.contact && <b>{x.contact}</b>}
+                    {x.phone && <a href={`tel:${x.phone.replace(/[^+0-9]/g, "")}`} dir="ltr"><Icon name="phone" size={14} /> {x.phone}</a>}
+                    {x.email && <a href={`mailto:${x.email}`}><Icon name="mail" size={14} /> {x.email}</a>}
+                    {!x.contact && !x.phone && !x.email && <span>No contact saved yet.</span>}
+                    <button className="btn ghost sm" onClick={() => setDlg(x)}>
+                      <Icon name={x.phone || x.email ? "pen" : "camera"} size={15} /> {x.phone || x.email ? "Edit supplier" : "Add contact"}
+                    </button>
+                  </div>
+                )}
                 <div className="row2">
-                  <button className="btn ghost sm" onClick={() => setShown(shown === x.id ? null : x.id)}>
+                  <button className="btn ghost sm" aria-expanded={shown === x.id} onClick={() => setShown(shown === x.id ? null : x.id)}>
                     <Icon name="phone" size={16} /> Contact
                   </button>
                   <button
@@ -122,6 +140,85 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
           </aside>
         )}
       </div>
+      {dlg && <SupplierForm key={dlg === "add" ? "add" : dlg.id} x={dlg === "add" ? null : dlg} onClose={() => setDlg(null)} notify={notify} />}
     </>
+  );
+}
+
+const BLANK: SupplierFields = { name: "", place: "", leadTime: "", minOrder: "", contact: "", phone: "", email: "" };
+// Sample values like "[City, country]" start out as empty fields.
+const real = (v: string) => (/^\[/.test(v) ? "" : v);
+
+function SupplierForm({ x, onClose, notify }: { x: Supplier | null; onClose: () => void; notify: (m: string) => void }) {
+  const { all, d } = useStore();
+  const [f, setF] = useState<SupplierFields>(
+    x ? { name: x.name, place: real(x.place), leadTime: real(x.leadTime), minOrder: real(x.minOrder), contact: x.contact, phone: x.phone, email: x.email } : BLANK,
+  );
+  const lastPhoto = useRef<Partial<SupplierFields>>({});
+  const [tried, setTried] = useState(false);
+  const [sure, setSure] = useState(false);
+  const inUse = x ? all.fabrics.filter((y) => y.supplierId === x.id).length : 0;
+  const err = checkSupplier(f);
+  const set = (k: keyof SupplierFields) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  return (
+    <Dialog title={x ? "Edit supplier" : "Add supplier"} onClose={onClose}>
+      <form
+        style={{ display: "grid", gap: 12 }}
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          setTried(true);
+          if (err) return;
+          const supplier = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim()])) as SupplierFields;
+          d(x ? { type: "editSupplier", id: x.id, supplier } : { type: "addSupplier", supplier });
+          notify(x ? "Supplier updated" : `${supplier.name} added`);
+          onClose();
+        }}
+      >
+        <PhotoReader
+          what="Read business card"
+          hint="Take a photo of the supplier's card or invoice header. It fills in the contact details."
+          onLines={(lines) => {
+            const r = readCard(lines);
+            const last = lastPhoto.current;
+            lastPhoto.current = r;
+            setF((o) => fillForm(o, BLANK, last, r));
+            return [r.name && "name", r.contact && "contact person", r.phone && "phone", r.email && "email", r.place && "place"].filter((v): v is string => !!v);
+          }}
+        />
+        <label><span className="label">Supplier name</span><input className="fld" dir="auto" value={f.name} onChange={set("name")} maxLength={80} /></label>
+        <label><span className="label">Contact person (optional)</span><input className="fld" dir="auto" value={f.contact} onChange={set("contact")} maxLength={80} /></label>
+        <div className="grid2">
+          <label><span className="label">Phone</span><input className="fld" type="tel" dir="ltr" value={f.phone} onChange={set("phone")} placeholder="+965" maxLength={40} /></label>
+          <label><span className="label">Email</span><input className="fld" type="email" dir="ltr" value={f.email} onChange={set("email")} maxLength={120} /></label>
+        </div>
+        <label><span className="label">Place</span><input className="fld" dir="auto" value={f.place} onChange={set("place")} placeholder="City, country" maxLength={120} /></label>
+        <div className="grid2">
+          <label><span className="label">Lead time</span><input className="fld" value={f.leadTime} onChange={set("leadTime")} placeholder="3 weeks" maxLength={60} /></label>
+          <label><span className="label">Minimum order</span><input className="fld" value={f.minOrder} onChange={set("minOrder")} placeholder="50 m" maxLength={60} /></label>
+        </div>
+        {tried && err && <div className="err" role="alert">{err}</div>}
+        <div className="row2">
+          <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
+          <button className="btn">{x ? "Save" : "Add supplier"}</button>
+        </div>
+        {x && (inUse > 0 ? (
+          <p className="hint">To remove this supplier, first remove its {inUse === 1 ? "fabric" : `${inUse} fabrics`} (both branches count).</p>
+        ) : (
+          <button
+            type="button"
+            className={sure ? "btn red" : "btn ghost"}
+            onClick={() => {
+              if (!sure) return setSure(true);
+              d({ type: "deleteSupplier", id: x.id });
+              notify("Supplier removed");
+              onClose();
+            }}
+          >
+            {sure ? "Tap again to remove this supplier" : "Remove supplier"}
+          </button>
+        ))}
+      </form>
+    </Dialog>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BRANCHES, BRANCH_IDS, FIELD_LABELS, PERMISSIONS, SUPPLIERS, fmtQty, fmtWhen, type FabricFields, type FabricRequest } from "@/lib/data";
+import { BRANCHES, BRANCH_IDS, FIELD_LABELS, PERMISSIONS, fmtQty, fmtWhen, type FabricFields, type FabricRequest } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { remote } from "@/lib/remote";
 import { Dialog, Icon, Swatch } from "./ui";
@@ -345,9 +345,10 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
 }
 
 function ApproveNew({ r, onClose, onApprove }: { r: FabricRequest; onClose: () => void; onApprove: (supplierId: string, reorder: number) => void }) {
-  const [supplierId, setSupplierId] = useState(SUPPLIERS[0].id);
+  const { all } = useStore();
+  const [supplierId, setSupplierId] = useState(all.suppliers[0]?.id ?? "");
   const [reorder, setReorder] = useState("10");
-  const ok = Number(reorder) >= 0 && reorder.trim() !== "";
+  const ok = Number(reorder) >= 0 && reorder.trim() !== "" && supplierId !== "";
   return (
     <Dialog title={`Add ${r.data.colour} ${r.data.name?.toLowerCase()}`} onClose={onClose}>
       <form
@@ -360,7 +361,8 @@ function ApproveNew({ r, onClose, onApprove }: { r: FabricRequest; onClose: () =
         <div role="group" aria-label="Supplier">
           <span className="label">Supplier</span>
           <div className="chips wrap">
-            {SUPPLIERS.map((x) => (
+            {all.suppliers.length === 0 && <span className="hint">Add a supplier on the Suppliers page first.</span>}
+            {all.suppliers.map((x) => (
               <button key={x.id} type="button" className="chip" aria-pressed={supplierId === x.id} onClick={() => setSupplierId(x.id)}>
                 {x.name}
               </button>

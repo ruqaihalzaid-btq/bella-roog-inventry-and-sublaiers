@@ -77,6 +77,35 @@ update public.fabrics
 alter table public.fabrics enable trigger fabric_barcode;
 create unique index if not exists fabrics_barcode_key on public.fabrics (barcode);
 
+-- Suppliers and how to reach them. Only the admin can see them.
+create table if not exists public.suppliers (
+  id text primary key default gen_random_uuid()::text,
+  name text not null check (length(btrim(name)) between 1 and 80),
+  place text not null default '' check (length(place) <= 120),
+  lead_time text not null default '' check (length(lead_time) <= 60),
+  min_order text not null default '' check (length(min_order) <= 60),
+  contact text not null default '' check (length(contact) <= 80),
+  phone text not null default '' check (length(phone) <= 40),
+  email text not null default '' check (length(email) <= 120),
+  created_at timestamptz not null default now()
+);
+-- Starting suppliers (only added when the table is empty), then link fabrics to them:
+-- a supplier that still has fabrics can't be removed.
+insert into public.suppliers (id, name, place, lead_time, min_order)
+select * from (values
+  ('s1', '[Velvet mill]', '[City, country]', '[x] weeks', '[x] m'),
+  ('s2', '[Silk house]', '[City, country]', '[x] weeks', '[x] m'),
+  ('s3', '[Linen weaver]', '[City, country]', '[x] weeks', '[x] m'),
+  ('s4', '[Trim supplier]', '[City, country]', '[x] weeks', '[x] spools')
+) as v
+where not exists (select 1 from public.suppliers);
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'fabrics_supplier_fk') then
+    alter table public.fabrics add constraint fabrics_supplier_fk foreign key (supplier_id) references public.suppliers (id);
+  end if;
+end $$;
+
 -- Supplier price per metre (or spool), in the branch's currency. Only the admin can see it.
 create table if not exists public.fabric_costs (
   fabric_id uuid primary key references public.fabrics on delete cascade,
@@ -176,6 +205,7 @@ alter table public.orders enable row level security;
 alter table public.fabric_requests enable row level security;
 alter table public.sales enable row level security;
 alter table public.fabric_costs enable row level security;
+alter table public.suppliers enable row level security;
 
 drop policy if exists "see own profile or admin sees all" on public.profiles;
 create policy "see own profile or admin sees all" on public.profiles
@@ -216,6 +246,10 @@ create policy "members add waiting requests" on public.fabric_requests
 
 drop policy if exists "admin only: supplier prices" on public.fabric_costs;
 create policy "admin only: supplier prices" on public.fabric_costs
+  for all using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists "admin only: suppliers" on public.suppliers;
+create policy "admin only: suppliers" on public.suppliers
   for all using (public.is_admin()) with check (public.is_admin());
 
 drop policy if exists "own sales or admin sees all" on public.sales;
@@ -371,6 +405,7 @@ begin
   begin alter publication supabase_realtime add table public.fabric_requests; exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.sales; exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.fabric_costs; exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.suppliers; exception when duplicate_object then null; end;
 end $$;
 
 -- Starting fabrics (only added when the table is empty) ----------------------------------------

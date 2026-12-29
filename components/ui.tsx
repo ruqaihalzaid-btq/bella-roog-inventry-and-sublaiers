@@ -20,6 +20,7 @@ const paths: Record<string, ReactNode> = {
   barcode: (<><path d="M4 5v14M7 5v14M10 5v14M14 5v14M16 5v14M20 5v14" /></>),
   camera: (<><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></>),
   print: (<><path d="M7 9V4h10v5" /><path d="M7 17H4v-8h16v8h-3" /><path d="M7 14h10v6H7z" /></>),
+  mail: (<><path d="M3 6h18v12H3z" /><path d="M3 7l9 6 9-6" /></>),
   phone: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z" />,
 };
 

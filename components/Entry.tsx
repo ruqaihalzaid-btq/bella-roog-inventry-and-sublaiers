@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   BRANCHES, FABRIC_TYPES, changedFields, checkFields, checkMoney, fmtMoney, fmtQty, fmtWhen, statusOf, unitFor,
   type Fabric, type FabricFields, type FabricType, type Person,
@@ -8,6 +8,8 @@ import {
 import { useStore } from "@/lib/store";
 import { Icon, Price, Swatch } from "./ui";
 import { ScanField } from "./Barcode";
+import { PhotoReader } from "./PhotoReader";
+import { fillForm, labelForm, readLabel } from "@/lib/photoText";
 
 const TYPE_AR: Record<FabricType, string> = { Velvet: "مخمل", Silk: "حرير", Chiffon: "شيفون", Linen: "كتان", Lining: "بطانة", Thread: "خيوط" };
 
@@ -41,6 +43,8 @@ const T = {
     addHelp: "The admin approves new fabrics and sets the supplier and reorder level.",
     editPick: "Which fabric needs changing?", editHelp: "Only what you change is sent. Nothing changes until the admin approves.",
     cancel: "Choose another fabric", waitingEdit: "A change to this fabric is already waiting for the admin.",
+    photo: "Read fabric label", photoHint: "Take a photo of the label. It fills in the type, name, colour and metres.",
+    photoType: "The type wasn't on the label: choose it below.", photoWords: { type: "type", name: "name", colour: "colour", stock: "stock" },
     reqAdd: "New fabric", reqEdit: "Change",
     errs: {
       "Fabric and colour names are needed": "Fabric and colour names are needed",
@@ -76,6 +80,8 @@ const T = {
     addHelp: "يوافق المسؤول على الأقمشة الجديدة ويحدد المورد وحد إعادة الطلب.",
     editPick: "أي قماش يحتاج تعديل؟", editHelp: "يُرسل فقط ما تغيّرينه. لا يتغير شيء قبل موافقة المسؤول.",
     cancel: "اختيار قماش آخر", waitingEdit: "يوجد تعديل على هذا القماش بانتظار المسؤول.",
+    photo: "قراءة ملصق القماش", photoHint: "صوّري الملصق ليتم تعبئة النوع والاسم واللون والكمية.",
+    photoType: "النوع غير مكتوب على الملصق، اختاريه من الأسفل.", photoWords: { type: "النوع", name: "الاسم", colour: "اللون", stock: "الكمية" },
     reqAdd: "قماش جديد", reqEdit: "تعديل",
     errs: {
       "Fabric and colour names are needed": "اسم القماش واسم اللون مطلوبان",
@@ -378,10 +384,12 @@ function FabricForm({ kind, fabric, me, t, lang, notify, onDone }: {
   kind: "add" | "edit"; fabric?: Fabric; me: Person; t: Tx; lang: "en" | "ar"; notify: (m: string) => void; onDone: () => void;
 }) {
   const { d } = useStore();
-  const [v, setV] = useState({
+  const lastPhoto = useRef<ReturnType<typeof labelForm>>({});
+  const start = {
     name: fabric?.name ?? "", colour: fabric?.colour ?? "", nameAr: fabric?.nameAr ?? "", colourAr: fabric?.colourAr ?? "",
     type: (fabric?.type ?? "Velvet") as FabricType, hex: fabric?.hex ?? "#c9a7a0", qty: fabric ? String(fabric.qty) : "",
-  });
+  };
+  const [v, setV] = useState(start);
   const [tried, setTried] = useState(false);
   const unitWord = unitFor(v.type) === "m" ? t.m : t.spools;
   const qtyNum = v.qty.trim() === "" ? (kind === "add" ? 0 : NaN) : Number(v.qty);
@@ -407,6 +415,23 @@ function FabricForm({ kind, fabric, me, t, lang, notify, onDone }: {
         onDone();
       }}
     >
+      {kind === "add" && (
+        <PhotoReader
+          lang={lang}
+          what={t.photo}
+          hint={t.photoHint}
+          onLines={(lines) => {
+            const r = readLabel(lines);
+            const last = lastPhoto.current;
+            const found = labelForm(r);
+            lastPhoto.current = found;
+            setV((o) => fillForm(o, start, last, found));
+            const w = t.photoWords;
+            return [r.type && w.type, r.name && w.name, r.colour && w.colour, r.qty !== undefined && w.stock].filter((x): x is string => !!x);
+          }}
+          missing={(found) => (found.length && !found.includes(t.photoWords.type) ? t.photoType : "")}
+        />
+      )}
       <label>
         <span className="label">{t.fName}</span>
         <input className="fld" dir="ltr" value={v.name} onChange={set("name")} placeholder={t.fNameEg} maxLength={60} />

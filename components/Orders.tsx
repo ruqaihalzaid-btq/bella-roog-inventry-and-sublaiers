@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { SUPPLIERS, fmtQty, fmtWhen } from "@/lib/data";
+import { fmtQty, fmtWhen } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { Swatch } from "./ui";
 
@@ -19,7 +19,7 @@ export default function Orders({ notify }: { notify: (m: string) => void }) {
   const Row = ({ id }: { id: string }) => {
     const o = s.orders.find((x) => x.id === id)!;
     const f = s.fabrics.find((x) => x.id === o.fabricId);
-    const sup = SUPPLIERS.find((x) => x.id === f?.supplierId);
+    const sup = s.suppliers.find((x) => x.id === f?.supplierId);
     return (
       <div className="list-row">
         <Swatch hex={f?.hex ?? "#ccc"} small />
