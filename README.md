@@ -50,6 +50,11 @@ A Next.js app (static export). Switch between **Admin** and **User 1–3** at th
   the admin can set a new password on the Team page (**Set new password**).
   Without it, the site is a demo and data stays in each browser.
 
+## Guide videos (`guide/`)
+
+`Bella-Roog-guide-English.mp4` and `Bella-Roog-guide-Arabic.mp4` show how to add a user and use the website
+(made-up names only). `guide/source/` has the screens, the words (`scenes.json`) and the program that makes them.
+
 ## Shared database and sign-in (Supabase)
 
 Without these settings the website runs as a demo (data stays in each browser).
