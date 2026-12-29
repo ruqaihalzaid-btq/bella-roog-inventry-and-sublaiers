@@ -158,7 +158,11 @@ const BLANK: SupplierFields = { name: "", place: "", leadTime: "", minOrder: "",
 // Sample values like "[City, country]" start out as empty fields.
 const real = (v: string) => (/^\[/.test(v) ? "" : v);
 
-function SupplierForm({ x, onClose, notify }: { x: Supplier | null; onClose: () => void; notify: (m: string) => void }) {
+export function SupplierForm({ x, onClose, notify, onAdded }: {
+  x: Supplier | null; onClose: () => void; notify: (m: string) => void;
+  /** Called with the name of a supplier that was just added. */
+  onAdded?: (name: string) => void;
+}) {
   const { all, d } = useStore();
   const [f, setF] = useState<SupplierFields>(
     x ? { name: x.name, place: real(x.place), leadTime: real(x.leadTime), minOrder: real(x.minOrder), contact: x.contact, phone: x.phone, email: x.email } : BLANK,
@@ -180,6 +184,7 @@ function SupplierForm({ x, onClose, notify }: { x: Supplier | null; onClose: () 
           if (err) return;
           const supplier = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim()])) as SupplierFields;
           d(x ? { type: "editSupplier", id: x.id, supplier } : { type: "addSupplier", supplier });
+          if (!x) onAdded?.(supplier.name);
           notify(x ? "Supplier updated" : `${supplier.name} added`);
           onClose();
         }}
@@ -192,16 +197,16 @@ function SupplierForm({ x, onClose, notify }: { x: Supplier | null; onClose: () 
             const last = lastPhoto.current;
             lastPhoto.current = r;
             setF((o) => fillForm(o, BLANK, last, r));
-            return [r.name && "name", r.contact && "contact person", r.phone && "phone", r.email && "email", r.place && "place"].filter((v): v is string => !!v);
+            return [r.name && "name", r.contact && "contact person", r.phone && "phone", r.email && "email", r.place && "address"].filter((v): v is string => !!v);
           }}
         />
         <label><span className="label">Supplier name</span><input className="fld" dir="auto" value={f.name} onChange={set("name")} maxLength={80} /></label>
         <label><span className="label">Contact person (optional)</span><input className="fld" dir="auto" value={f.contact} onChange={set("contact")} maxLength={80} /></label>
         <div className="grid2">
-          <label><span className="label">Phone</span><input className="fld" type="tel" dir="ltr" value={f.phone} onChange={set("phone")} placeholder="+965" maxLength={40} /></label>
+          <label><span className="label">Telephone number</span><input className="fld" type="tel" dir="ltr" value={f.phone} onChange={set("phone")} placeholder="+965" maxLength={40} /></label>
           <label><span className="label">Email</span><input className="fld" type="email" dir="ltr" value={f.email} onChange={set("email")} maxLength={120} /></label>
         </div>
-        <label><span className="label">Place</span><input className="fld" dir="auto" value={f.place} onChange={set("place")} placeholder="City, country" maxLength={120} /></label>
+        <label><span className="label">Address</span><input className="fld" dir="auto" value={f.place} onChange={set("place")} placeholder="Street, area, city, country" maxLength={120} /></label>
         <div className="grid2">
           <label><span className="label">Lead time</span><input className="fld" value={f.leadTime} onChange={set("leadTime")} placeholder="3 weeks" maxLength={60} /></label>
           <label><span className="label">Minimum order</span><input className="fld" value={f.minOrder} onChange={set("minOrder")} placeholder="50 m" maxLength={60} /></label>

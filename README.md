@@ -21,8 +21,8 @@ A Next.js app (static export). Switch between **Admin** and **User 1–3** at th
   never changed; numbers start with 21 for Kuwait and 22 for Bahrain). The admin prints labels from
   Inventory (all, filtered, or one fabric). Scan with a USB/Bluetooth scanner or type the number into
   the search box, or on staff phones use the scan field (and the camera button where the phone supports it).
-- **Suppliers:** the admin adds and edits suppliers with a contact person, phone and email (tap to call
-  or write). Only the admin can see them. A supplier that still has fabrics can't be removed.
+- **Suppliers:** the admin adds and edits suppliers with a contact person, telephone number, email
+  (tap to call or write) and address, on the Suppliers page or while adding a fabric (**New supplier**). Only the admin can see them. A supplier that still has fabrics can't be removed.
 - **Export file:** the admin saves all fabrics (both branches, with stock, prices, barcode and supplier)
   from Inventory, and all suppliers from Suppliers, as CSV files for Excel or Google Sheets. Each row has
   an `id` that never changes and `supplier_id` links the two files, so another app can import them.

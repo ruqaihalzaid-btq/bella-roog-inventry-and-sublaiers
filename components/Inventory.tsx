@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BRANCHES, FABRIC_TYPES, checkMoney, fmtMoney, fmtQty, statusOf, type Branch, type Fabric, type FabricType } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { Dialog, Icon, Price, StatusPill } from "./ui";
@@ -8,6 +8,7 @@ import { Barcode, PrintLabels } from "./Barcode";
 import { cleanCode } from "@/lib/barcode";
 import { fabricsCsv, saveCsv } from "@/lib/csv";
 import { FabricPicButton, PhotoField } from "./FabricPhoto";
+import { SupplierForm } from "./Suppliers";
 import { PhotoReader } from "./PhotoReader";
 import { fillForm, labelForm, readLabel } from "@/lib/photoText";
 
@@ -230,16 +231,29 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
   );
 }
 
+const stay = () => {}; // the supplier form is open on top
+
 function AddFabric({ onClose, notify }: { onClose: () => void; notify: (m: string) => void }) {
   const { s, d, branch } = useStore();
   const lastPhoto = useRef<ReturnType<typeof labelForm>>({});
   const blank = { name: "", colour: "", type: "Velvet" as FabricType, hex: "#c9a7a0", qty: "0", reorder: "10", supplierId: s.suppliers[0]?.id ?? "", nameAr: "", colourAr: "", price: "", cost: "", photo: "" };
   const [f, setF] = useState(blank);
+  const [newSupplier, setNewSupplier] = useState(false);
+  // A supplier added from here is chosen as soon as it is saved.
+  const added = useRef<{ name: string; before: Set<string> } | null>(null);
+  useEffect(() => {
+    const a = added.current;
+    const hit = a && s.suppliers.find((x) => x.name === a.name && !a.before.has(x.id));
+    if (!hit) return;
+    added.current = null;
+    setF((o) => ({ ...o, supplierId: hit.id }));
+  }, [s.suppliers]);
   const priceErr = checkMoney(money(f.price), true) || checkMoney(money(f.cost), true);
   const ok = f.name.trim() && f.colour.trim() && f.supplierId && Number(f.qty) >= 0 && Number(f.reorder) >= 0 && !priceErr;
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   return (
-    <Dialog title={`Add fabric · ${BRANCHES[branch].flag} ${BRANCHES[branch].name}`} onClose={onClose}>
+    <>
+    <Dialog title={`Add fabric · ${BRANCHES[branch].flag} ${BRANCHES[branch].name}`} onClose={newSupplier ? stay : onClose}>
       <form
         style={{ display: "grid", gap: 12 }}
         onSubmit={(e) => {
@@ -288,6 +302,9 @@ function AddFabric({ onClose, notify }: { onClose: () => void; notify: (m: strin
             <select className="fld" value={f.supplierId} onChange={set("supplierId")}>{s.suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
           </label>
         </div>
+        <button type="button" className="btn ghost sm" onClick={() => setNewSupplier(true)}>
+          <Icon name="plus" size={16} /> New supplier (name, telephone, address)
+        </button>
         <div className="grid2">
           <label><span className="label">In stock ({f.type === "Thread" ? "spools" : "m"})</span><input className="fld" type="number" min="0" step="0.5" inputMode="decimal" value={f.qty} onChange={set("qty")} /></label>
           <label><span className="label">Reorder at</span><input className="fld" type="number" min="0" step="1" inputMode="numeric" value={f.reorder} onChange={set("reorder")} /></label>
@@ -300,6 +317,15 @@ function AddFabric({ onClose, notify }: { onClose: () => void; notify: (m: strin
         </div>
       </form>
     </Dialog>
+    {newSupplier && (
+      <SupplierForm
+        x={null}
+        notify={notify}
+        onClose={() => setNewSupplier(false)}
+        onAdded={(name) => { added.current = { name, before: new Set(s.suppliers.map((x) => x.id)) }; }}
+      />
+    )}
+    </>
   );
 }
 
