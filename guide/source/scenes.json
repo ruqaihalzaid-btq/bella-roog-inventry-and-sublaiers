@@ -1,22 +1,295 @@
 [
-{"img":"","ch":"","en":"How to use the website","ar":"كيف تستخدمين الموقع","ven":"Welcome to the Bella Roog fabric website. This short video shows you how to join, and how to use it every day.","var":"أهلاً بكِ في موقع أقمشة بيلا روج. يوضح هذا الفيديو القصير طريقة الانضمام واستخدام الموقع كل يوم.","r":[]},
-{"img":"invite","ch":"Admin · المسؤول","en":"Send the link to your new user","ar":"أرسلي الرابط للمستخدم الجديد","ven":"To add a new user, the admin opens Team, taps Invite user, then copies the link and sends it to them.","var":"لإضافة مستخدم جديد، يفتح المسؤول صفحة الفريق، ويضغط على دعوة مستخدم، ثم ينسخ الرابط ويرسله.","r":[0.0897,0.6288,0.2268,0.05]},
-{"img":"signin","ch":"New user · مستخدم جديد","en":"Tap “Create an account”","ar":"اضغطي على إنشاء حساب","ven":"The new user opens the link, and taps Create an account.","var":"يفتح المستخدم الجديد الرابط، ويضغط على إنشاء حساب.","r":[0.09,0.7528,0.54,0.0579]},
-{"img":"create","ch":"New user · مستخدم جديد","en":"Enter your name, mobile and password","ar":"أدخلي الاسم ورقم الهاتف وكلمة المرور","ven":"Enter your name, your mobile number, and a password with at least eight characters. Then tap Create account.","var":"أدخلي اسمك ورقم هاتفك وكلمة مرور من ثمانية أحرف على الأقل، ثم اضغطي على إنشاء حساب.","r":[0.1051,0.7541,0.7897,0.0658]},
-{"img":"code","ch":"New user · مستخدم جديد","en":"Save your recovery code","ar":"احفظي رمز الاسترداد","ven":"Save your recovery code. Write it down or take a screenshot. You need it if you forget your password. Keep it private.","var":"احفظي رمز الاسترداد. اكتبيه أو التقطي صورة للشاشة. ستحتاجينه إذا نسيتِ كلمة المرور. ولا تشاركيه مع أحد.","r":[0.0974,0.5141,0.8051,0.0882]},
-{"img":"wait","ch":"New user · مستخدم جديد","en":"Wait for the admin","ar":"انتظري موافقة المسؤول","ven":"Now wait for the admin to give you access. The page updates by itself.","var":"انتظري الآن حتى يمنحك المسؤول الصلاحية. ستتحدث الصفحة تلقائياً.","r":[]},
-{"img":"access","ch":"Admin · المسؤول","en":"Choose the branch, then give access","ar":"اختاري الفرع ثم امنحي الصلاحية","ven":"On the Team page, the admin chooses Kuwait or Bahrain for the new person, and taps Give input access. That's it, they can start.","var":"في صفحة الفريق، يختار المسؤول الكويت أو البحرين للشخص الجديد، ثم يضغط على زر منح الصلاحية. وبذلك يمكنه البدء.","r":[0.0897,0.4918,0.8205,0.1184]},
-{"img":"used","ch":"Staff · الموظفات","en":"Record fabric used or received","ar":"سجّلي القماش المستخدم أو المستلم","ven":"Every day, staff record fabric used or received. Choose which one, then tap the fabric, or scan its barcode.","var":"كل يوم، تسجل الموظفات القماش المستخدم أو المستلم. اختاري النوع، ثم اضغطي على القماش أو امسحي الباركود.","r":[0.041,0.2076,0.9179,0.0737]},
-{"img":"save","ch":"Staff · الموظفات","en":"Type how much, then save","ar":"اكتبي الكمية ثم احفظي","ven":"Type how much, and tap Save entry. The stock changes after the admin approves it.","var":"اكتبي الكمية، واضغطي على حفظ الإدخال. يتغير المخزون بعد موافقة المسؤول.","r":[0.041,0.6978,0.9179,0.0684]},
-{"img":"sale","ch":"Staff · الموظفات","en":"Record a sale","ar":"سجّلي عملية بيع","ven":"To record a sale, tap Sale, type the amount, and tap Save sale. You can also change the page to Arabic at the top.","var":"لتسجيل عملية بيع، اضغطي على بيع، واكتبي المبلغ، ثم اضغطي على حفظ البيع. ويمكنك تغيير اللغة إلى العربية من الأعلى.","r":[0.041,0.7228,0.9179,0.0684]},
-{"img":"newfab","ch":"Staff · الموظفات","en":"Suggest a new fabric","ar":"اقترحي قماشاً جديداً","ven":"To suggest a new fabric, tap New fabric. You can take a photo of the label, and the website reads it for you.","var":"لاقتراح قماش جديد، اضغطي على قماش جديد. يمكنك تصوير الملصق ليقرأه الموقع بدلاً منك.","r":[0.0744,0.1326,0.8513,0.0579]},
-{"img":"approve","ch":"Admin · المسؤول","en":"Approve what staff send","ar":"وافقي على ما ترسله الموظفات","ven":"The admin checks everything on the Team page, and taps Approve or Reject.","var":"يراجع المسؤول كل شيء في صفحة الفريق، ثم يضغط على موافقة أو رفض.","r":[0.245,0.4747,0.425,0.05]},
-{"img":"supplier","ch":"Admin · المسؤول","en":"Add your suppliers","ar":"أضيفي الموردين","ven":"On Suppliers, tap Add supplier. Type the name, telephone number and address, or take a photo of the business card. Then tap the black button to save.","var":"في صفحة الموردين، اضغطي على إضافة مورد. اكتبي الاسم ورقم الهاتف والعنوان، أو صوّري بطاقة العمل. ثم اضغطي على الزر الأسود للحفظ.","r":[0.5103,0.8763,0.3923,0.0579]},
-{"img":"addfab","ch":"Admin · المسؤول","en":"Add a fabric and its photo","ar":"أضيفي القماش وصورته","ven":"On Inventory, tap Add fabric. The English name and colour are needed. You can add the Arabic names and a photo too.","var":"في صفحة المخزون، اضغطي على إضافة قماش. الاسم واللون بالإنجليزية مطلوبان، ويمكنك إضافة الأسماء بالعربية وصورة أيضاً.","r":[0.0974,0.3276,0.3055,0.05]},
-{"img":"units","ch":"Admin · المسؤول","en":"Choose metres or yards, then save","ar":"اختاري المتر أو الياردة ثم احفظي","ven":"Choose metres, yards or spools. Enter the stock and the prices, then tap Add fabric. The barcode is made for you.","var":"اختاري المتر أو الياردة أو البكرة. أدخلي الكمية والأسعار، ثم اضغطي على إضافة قماش. يتم إنشاء الباركود تلقائياً.","r":[0.0974,0.5197,0.8051,0.0737]},
-{"img":"edit","ch":"Admin · المسؤول","en":"Edit or delete a fabric","ar":"عدّلي القماش أو احذفيه","ven":"To change or delete a fabric, tap Edit.","var":"لتعديل قماش أو حذفه، اضغطي على تعديل.","r":[0.0795,0.8067,0.1384,0.05]},
-{"img":"inv","ch":"Admin · المسؤول","en":"Print barcodes and export files","ar":"اطبعي الباركود وصدّري الملفات","ven":"From here you can print barcode labels, save a file for Excel, and switch between Kuwait and Bahrain.","var":"من هنا يمكنك طباعة ملصقات الباركود، وحفظ ملف لبرنامج إكسل، والتنقل بين الكويت والبحرين.","r":[0.041,0.4305,0.918,0.0579]},
-{"img":"sales","ch":"Admin · المسؤول","en":"See the sales of each branch","ar":"تابعي مبيعات كل فرع","ven":"The Sales page shows the totals for each branch, Kuwait in KD, and Bahrain in BD.","var":"تعرض صفحة المبيعات إجمالي كل فرع، الكويت بالدينار الكويتي، والبحرين بالدينار البحريني.","r":[0.041,0.438,0.9179,0.364]},
-{"img":"forgot","ch":"Everyone · الجميع","en":"Forgot your password?","ar":"نسيتِ كلمة المرور؟","ven":"If you forget your password, tap Forgot password. Enter your mobile number, your recovery code, and a new password.","var":"إذا نسيتِ كلمة المرور، اضغطي على نسيت كلمة المرور. أدخلي رقم هاتفك ورمز الاسترداد وكلمة مرور جديدة.","r":[0.1051,0.682,0.7897,0.0658]},
-{"img":"qr","ch":"","en":"Scan to open the website","ar":"امسحي الرمز لفتح الموقع","ven":"Scan this code with your phone's camera to open the website. Thank you for watching.","var":"امسحي هذا الرمز بكاميرا هاتفك لفتح الموقع. شكراً للمشاهدة.","r":[]}
+ {
+  "img": "",
+  "ch": "",
+  "en": "How to use the website",
+  "ar": "كيف تستخدمين الموقع",
+  "ven": "Welcome to the Bella Roog fabric website. This short video shows you how to join, and how to use it every day.",
+  "var": "أهلاً بكِ في موقع أقمشة بيلا روج. يوضح هذا الفيديو القصير طريقة الانضمام واستخدام الموقع كل يوم.",
+  "r": []
+ },
+ {
+  "img": "invite",
+  "ch": "Admin · المسؤول",
+  "en": "Send the link to your new user",
+  "ar": "أرسلي الرابط للمستخدم الجديد",
+  "ven": "To add a new user, the admin opens Team, taps Invite user, then copies the link and sends it to them.",
+  "var": "لإضافة مستخدم جديد، يفتح المسؤول صفحة الفريق، ويضغط على دعوة مستخدم، ثم ينسخ الرابط ويرسله.",
+  "r": [
+   0.0897,
+   0.6439,
+   0.2268,
+   0.05
+  ]
+ },
+ {
+  "img": "signin",
+  "ch": "New user · مستخدم جديد",
+  "en": "Tap “Create an account”",
+  "ar": "اضغطي على إنشاء حساب",
+  "ven": "The new user opens the link, and taps Create an account.",
+  "var": "يفتح المستخدم الجديد الرابط، ويضغط على إنشاء حساب.",
+  "r": [
+   0.09,
+   0.7528,
+   0.54,
+   0.0579
+  ]
+ },
+ {
+  "img": "create",
+  "ch": "New user · مستخدم جديد",
+  "en": "Enter your name, mobile and password",
+  "ar": "أدخلي الاسم ورقم الهاتف وكلمة المرور",
+  "ven": "Enter your name, your mobile number, and a password with at least eight characters. Then tap Create account.",
+  "var": "أدخلي اسمك ورقم هاتفك وكلمة مرور من ثمانية أحرف على الأقل، ثم اضغطي على إنشاء حساب.",
+  "r": [
+   0.1051,
+   0.7541,
+   0.7897,
+   0.0658
+  ]
+ },
+ {
+  "img": "code",
+  "ch": "New user · مستخدم جديد",
+  "en": "Save your recovery code",
+  "ar": "احفظي رمز الاسترداد",
+  "ven": "Save your recovery code. Write it down or take a screenshot. You need it if you forget your password. Keep it private.",
+  "var": "احفظي رمز الاسترداد. اكتبيه أو التقطي صورة للشاشة. ستحتاجينه إذا نسيتِ كلمة المرور. ولا تشاركيه مع أحد.",
+  "r": [
+   0.0974,
+   0.5141,
+   0.8051,
+   0.0882
+  ]
+ },
+ {
+  "img": "wait",
+  "ch": "New user · مستخدم جديد",
+  "en": "Wait for the admin",
+  "ar": "انتظري موافقة المسؤول",
+  "ven": "Now wait for the admin to give you access. The page updates by itself.",
+  "var": "انتظري الآن حتى يمنحك المسؤول الصلاحية. ستتحدث الصفحة تلقائياً.",
+  "r": []
+ },
+ {
+  "img": "access",
+  "ch": "Admin · المسؤول",
+  "en": "Approve or reject the new user",
+  "ar": "وافقي على المستخدم الجديد أو ارفضيه",
+  "ven": "The new person appears on the Team page, under Waiting for your approval. Choose Kuwait or Bahrain, then tap Approve. If you don't know them, tap Reject, and they will see nothing.",
+  "var": "يظهر الشخص الجديد في صفحة الفريق، ضمن قائمة انتظار الموافقة. اختاري الكويت أو البحرين، ثم اضغطي على موافقة. وإذا كنتِ لا تعرفينه، فاضغطي على رفض، ولن يرى أي شيء.",
+  "r": [
+   0.0795,
+   0.5122,
+   0.745,
+   0.116
+  ]
+ },
+ {
+  "img": "used",
+  "ch": "Staff · الموظفات",
+  "en": "Record fabric used or received",
+  "ar": "سجّلي القماش المستخدم أو المستلم",
+  "ven": "Every day, staff record fabric used or received. Choose which one, then tap the fabric, or scan its barcode.",
+  "var": "كل يوم، تسجل الموظفات القماش المستخدم أو المستلم. اختاري النوع، ثم اضغطي على القماش أو امسحي الباركود.",
+  "r": [
+   0.041,
+   0.2076,
+   0.9179,
+   0.0737
+  ]
+ },
+ {
+  "img": "save",
+  "ch": "Staff · الموظفات",
+  "en": "Type how much, then save",
+  "ar": "اكتبي الكمية ثم احفظي",
+  "ven": "Type how much, and tap Save entry. The stock changes after the admin approves it.",
+  "var": "اكتبي الكمية، واضغطي على حفظ الإدخال. يتغير المخزون بعد موافقة المسؤول.",
+  "r": [
+   0.041,
+   0.6978,
+   0.9179,
+   0.0684
+  ]
+ },
+ {
+  "img": "sale",
+  "ch": "Staff · الموظفات",
+  "en": "Record a sale",
+  "ar": "سجّلي عملية بيع",
+  "ven": "To record a sale, tap Sale, type the amount, and tap Save sale. You can also change the page to Arabic at the top.",
+  "var": "لتسجيل عملية بيع، اضغطي على بيع، واكتبي المبلغ، ثم اضغطي على حفظ البيع. ويمكنك تغيير اللغة إلى العربية من الأعلى.",
+  "r": [
+   0.041,
+   0.7228,
+   0.9179,
+   0.0684
+  ]
+ },
+ {
+  "img": "newfab",
+  "ch": "Staff · الموظفات",
+  "en": "Suggest a new fabric",
+  "ar": "اقترحي قماشاً جديداً",
+  "ven": "To suggest a new fabric, tap New fabric. You can take a photo of the label, and the website reads it for you.",
+  "var": "لاقتراح قماش جديد، اضغطي على قماش جديد. يمكنك تصوير الملصق ليقرأه الموقع بدلاً منك.",
+  "r": [
+   0.0744,
+   0.1326,
+   0.8513,
+   0.0579
+  ]
+ },
+ {
+  "img": "review",
+  "ch": "Admin · المسؤول",
+  "en": "A red bar tells you what is waiting",
+  "ar": "الشريط الأحمر يخبرك بما ينتظر موافقتك",
+  "ven": "When something is waiting for the admin, a red bar appears at the top. Tap Review.",
+  "var": "عندما يكون هناك ما ينتظر موافقة المسؤول، يظهر شريط أحمر في الأعلى. اضغطي على مراجعة.",
+  "r": [
+   0.041,
+   0.3092,
+   0.9179,
+   0.0868
+  ]
+ },
+ {
+  "img": "approve",
+  "ch": "Admin · المسؤول",
+  "en": "Approve what staff send",
+  "ar": "وافقي على ما ترسله الموظفات",
+  "ven": "Check what your staff sent, then tap Approve or Reject. The stock changes only when you approve.",
+  "var": "راجعي ما أرسلته الموظفات، ثم اضغطي على موافقة أو رفض. يتغير المخزون فقط عند موافقتك.",
+  "r": [
+   0.2539,
+   0.4747,
+   0.4118,
+   0.05
+  ]
+ },
+ {
+  "img": "supplier",
+  "ch": "Admin · المسؤول",
+  "en": "Add your suppliers",
+  "ar": "أضيفي الموردين",
+  "ven": "On Suppliers, tap Add supplier. Type the name, telephone number and address, or take a photo of the business card. Then tap the black button to save.",
+  "var": "في صفحة الموردين، اضغطي على إضافة مورد. اكتبي الاسم ورقم الهاتف والعنوان، أو صوّري بطاقة العمل. ثم اضغطي على الزر الأسود للحفظ.",
+  "r": [
+   0.5103,
+   0.8763,
+   0.3923,
+   0.0579
+  ]
+ },
+ {
+  "img": "addfab",
+  "ch": "Admin · المسؤول",
+  "en": "Add a fabric and its photo",
+  "ar": "أضيفي القماش وصورته",
+  "ven": "On Inventory, tap Add fabric. The English name and colour are needed. You can add the Arabic names and a photo too.",
+  "var": "في صفحة المخزون، اضغطي على إضافة قماش. الاسم واللون بالإنجليزية مطلوبان، ويمكنك إضافة الأسماء بالعربية وصورة أيضاً.",
+  "r": [
+   0.0974,
+   0.3276,
+   0.3055,
+   0.05
+  ]
+ },
+ {
+  "img": "units",
+  "ch": "Admin · المسؤول",
+  "en": "Choose metres or yards, then save",
+  "ar": "اختاري المتر أو الياردة ثم احفظي",
+  "ven": "Choose metres, yards or spools. Enter the stock and the prices, then tap Add fabric. The barcode is made for you.",
+  "var": "اختاري المتر أو الياردة أو البكرة. أدخلي الكمية والأسعار، ثم اضغطي على إضافة قماش. يتم إنشاء الباركود تلقائياً.",
+  "r": [
+   0.0974,
+   0.5197,
+   0.8051,
+   0.0737
+  ]
+ },
+ {
+  "img": "edit",
+  "ch": "Admin · المسؤول",
+  "en": "Edit or delete a fabric",
+  "ar": "عدّلي القماش أو احذفيه",
+  "ven": "To change or delete a fabric, tap Edit.",
+  "var": "لتعديل قماش أو حذفه، اضغطي على تعديل.",
+  "r": [
+   0.0795,
+   0.8067,
+   0.1384,
+   0.05
+  ]
+ },
+ {
+  "img": "inv",
+  "ch": "Admin · المسؤول",
+  "en": "Print barcodes and export files",
+  "ar": "اطبعي الباركود وصدّري الملفات",
+  "ven": "From here you can print barcode labels, save a file for Excel, and switch between Kuwait and Bahrain.",
+  "var": "من هنا يمكنك طباعة ملصقات الباركود، وحفظ ملف لبرنامج إكسل، والتنقل بين الكويت والبحرين.",
+  "r": [
+   0.041,
+   0.4305,
+   0.918,
+   0.0579
+  ]
+ },
+ {
+  "img": "sales",
+  "ch": "Admin · المسؤول",
+  "en": "See the sales of each branch",
+  "ar": "تابعي مبيعات كل فرع",
+  "ven": "The Sales page shows the totals for each branch, Kuwait in KD, and Bahrain in BD.",
+  "var": "تعرض صفحة المبيعات إجمالي كل فرع، الكويت بالدينار الكويتي، والبحرين بالدينار البحريني.",
+  "r": [
+   0.041,
+   0.438,
+   0.9179,
+   0.364
+  ]
+ },
+ {
+  "img": "backup",
+  "ch": "Admin · المسؤول",
+  "en": "Back up once a week",
+  "ar": "احفظي نسخة احتياطية كل أسبوع",
+  "ven": "Once a week, on the Team page, tap Back up everything. Keep the file private.",
+  "var": "مرة كل أسبوع، في صفحة الفريق، اضغطي على زر النسخة الاحتياطية لحفظ كل شيء. واحتفظي بالملف في مكان خاص.",
+  "r": [
+   0.0897,
+   0.7984,
+   0.8205,
+   0.0581
+  ]
+ },
+ {
+  "img": "forgot",
+  "ch": "Everyone · الجميع",
+  "en": "Forgot your password?",
+  "ar": "نسيتِ كلمة المرور؟",
+  "ven": "If you forget your password, tap Forgot password. Enter your mobile number, your recovery code, and a new password.",
+  "var": "إذا نسيتِ كلمة المرور، اضغطي على نسيت كلمة المرور. أدخلي رقم هاتفك ورمز الاسترداد وكلمة مرور جديدة.",
+  "r": [
+   0.1051,
+   0.682,
+   0.7897,
+   0.0658
+  ]
+ },
+ {
+  "img": "qr",
+  "ch": "",
+  "en": "Scan to open the website",
+  "ar": "امسحي الرمز لفتح الموقع",
+  "ven": "Scan this code with your phone's camera to open the website. Thank you for watching.",
+  "var": "امسحي هذا الرمز بكاميرا هاتفك لفتح الموقع. شكراً للمشاهدة.",
+  "r": []
+ }
 ]
