@@ -10,6 +10,7 @@ import Team from "./Team";
 import Entry from "./Entry";
 import Sales from "./Sales";
 import { BRANCHES, BRANCH_IDS } from "@/lib/data";
+import { RecoveryButton, RecoveryNotice } from "./Recovery";
 import { Loading, Login, Waiting } from "./Login";
 
 const VIEWS = ["inventory", "sales", "suppliers", "orders", "team"] as const;
@@ -61,6 +62,7 @@ function Shell() {
       <span>
         <b>{me.name}</b> · {isAdmin ? "Admin" : `${BRANCHES[me.branch].flag} ${BRANCHES[me.branch].name}`}
       </span>
+      <RecoveryButton />
       <button className="btn ghost sm" onClick={auth.signOut}>
         Sign out
       </button>
@@ -140,6 +142,7 @@ export default function App() {
   return (
     <StoreProvider>
       <Shell />
+      <RecoveryNotice />
     </StoreProvider>
   );
 }

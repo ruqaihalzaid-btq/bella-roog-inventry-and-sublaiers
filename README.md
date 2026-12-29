@@ -44,8 +44,10 @@ A Next.js app (static export). Switch between **Admin** and **User 1–3** at th
   (English and Arabic names, colour, type, supplier, stock, prices, photo; the barcode never changes),
   creates purchase orders and marks them received.
 - With the shared database connected, everyone signs in with their **mobile number and a password**
-  and sees the same live data. If someone forgets their password, the admin sets a new one on the
-  Team page (**Set new password**).
+  and sees the same live data. **Forgot password** works without
+  the admin: everyone gets a private recovery code (shown once when they first sign in, or from
+  **Recovery code** at the top), and sets a new password with it. Each code works once. Without a code,
+  the admin can set a new password on the Team page (**Set new password**).
   Without it, the site is a demo and data stays in each browser.
 
 ## Shared database and sign-in (Supabase)
@@ -78,7 +80,7 @@ To connect it (the database project is `bella-roog-fabric-stock`; steps 1 and 2 
    Signing up never makes anyone the admin, because the website is public.
    After that the admin gives others access on the Team page (**Give input access**).
 
-**If the admin forgets their own password:** in Supabase open **SQL Editor > New query**, paste this
+**If the admin forgets their own password and has no recovery code:** in Supabase open **SQL Editor > New query**, paste this
 with your new password and your number (country code, digits only), and press **Run**:
 
 ```sql

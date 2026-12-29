@@ -49,6 +49,7 @@ before(async () => {
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant usage on schema auth to anon, authenticated;
     grant execute on function auth.uid() to anon, authenticated;
+    create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid references auth.users on delete cascade);
     create schema storage;
     create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
     create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets, name text);
@@ -451,4 +452,38 @@ test("stock can be counted in metres, yards or spools", async () => {
   await as("u1", "insert into fabric_requests (kind, fabric_id, data) values ('edit', $1, $2)", [f.id, { unit: "inches" }]);
   await fails("admin", "select review_request($1, true)", [await next()], /Unknown unit/);
   await fails("admin", "update fabrics set unit = 'inches' where id = $1", [f.id], /check constraint/);
+});
+
+test("forgot password: only the person's own recovery code works, and only once", async () => {
+  const login = (n) => `${n}@ruqaihalzaid-btq.github.io`;
+  const passwordIs = async (who, pw) => (await rows(null, "select encrypted_password = extensions.crypt($2, encrypted_password) as ok from auth.users where id = $1", [ids[who], pw]))[0].ok;
+  const reset = async (who, l, code, pw) => (await rows(who, "select reset_password($1, $2, $3) as ok", [l, code, pw]))[0].ok;
+  await db.query("update auth.users set encrypted_password = extensions.crypt('first-pass-1', extensions.gen_salt('bf')) where id = any($1)", [[ids.u1, ids.u3]]);
+  await db.query("insert into auth.sessions (user_id) values ($1), ($2)", [ids.u1, ids.u3]);
+
+  // Getting a code needs to be signed in and to know the password.
+  await fails("anon", "select new_recovery_code('first-pass-1')", [], /permission denied/);
+  await fails("u1", "select new_recovery_code('wrong')", [], /not right/);
+  assert.equal((await rows("u1", "select has_recovery_code() as h"))[0].h, false);
+  const old = (await rows("u1", "select new_recovery_code('first-pass-1') as c"))[0].c;
+  const code = (await rows("u1", "select new_recovery_code('first-pass-1') as c"))[0].c;
+  assert.match(code, /^[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){2}$/);
+  assert.notEqual(old, code);
+  assert.equal((await rows("u1", "select has_recovery_code() as h"))[0].h, true);
+  for (const who of ["admin", "u1", "anon"]) await fails(who, "select * from recovery_codes", [], /permission denied/);
+  await fails("anon", "select recovery_hash('x')", [], /permission denied/);
+
+  // Wrong code, replaced code, empty code, or another person's number: no.
+  for (const c of ["AAAA-AAAA-AAAA", old, "", null]) assert.equal(await reset("anon", login("96551111111"), c, "taken-over-1"), false);
+  assert.equal(await reset("anon", login("96550000000"), code, "taken-over-1"), false, "a code never opens someone else's account");
+  assert.equal(await reset("anon", login("96500000000"), code, "taken-over-1"), false, "same answer when there is no such account");
+  await fails("anon", "select reset_password($1, $2, 'short')", [login("96551111111"), code], /at least 8/);
+  assert.equal(await passwordIs("u1", "first-pass-1"), true);
+
+  // The right one works however it is typed, ends old sign-ins, and can't be used again.
+  assert.equal(await reset("anon", login("96551111111"), ` ${code.toLowerCase().replaceAll("-", " ")}`, "second-pass-2"), true);
+  assert.equal(await passwordIs("u1", "second-pass-2"), true);
+  assert.equal((await rows(null, "select role from profiles where id = $1", [ids.u1]))[0].role, "input", "access stays the same");
+  assert.deepEqual((await rows(null, "select user_id from auth.sessions")).map((r) => r.user_id), [ids.u3]);
+  assert.equal(await reset("anon", login("96551111111"), code, "third-pass-33"), false);
 });

@@ -218,6 +218,9 @@ type Auth = {
   ready: boolean;
   session: Session | null;
   signOut: () => Promise<void>;
+  /** A recovery code to show once, or "". */
+  recoveryCode: string;
+  setRecoveryCode: (code: string) => void;
 };
 
 type Ctx = {
@@ -236,6 +239,7 @@ const LANG_KEY = "bella-roog-lang";
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [s, dispatch] = useReducer(reducer, undefined, () => (isShared ? empty : fresh()));
   const [session, setSession] = useState<Session | null>(null);
+  const [recoveryCode, setRecoveryCode] = useState("");
   const [ready, setReady] = useState(!isShared);
   const [loaded, setLoaded] = useState(!isShared);
   const [error, setError] = useState("");
@@ -360,8 +364,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     ready,
     session,
     signOut: async () => {
+      setRecoveryCode("");
       await supabase?.auth.signOut();
     },
+    recoveryCode,
+    setRecoveryCode,
   };
 
   return (

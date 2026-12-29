@@ -453,6 +453,73 @@ grant execute on function public.admin_entry(text, uuid, numeric) to authenticat
 grant execute on function public.receive_order(uuid) to authenticated;
 grant execute on function public.set_password(uuid, text) to authenticated;
 
+-- Forgot password without the admin: each person has a private recovery code, shown to them once.
+-- Only a fingerprint of it is kept here, and nobody can read this table through the website.
+-- The code is 12 random characters (60 bits), far too many to guess, and it works once.
+create table if not exists public.recovery_codes (
+  person uuid primary key references public.profiles on delete cascade,
+  code_hash bytea not null,
+  created_at timestamptz not null default now()
+);
+alter table public.recovery_codes enable row level security;
+revoke all on public.recovery_codes from public, anon, authenticated;
+
+-- Capital letters; O reads as 0, and I and L read as 1; dashes and spaces don't matter.
+create or replace function public.recovery_hash(code text) returns bytea
+language sql immutable set search_path = public, extensions as $$
+  select extensions.digest(regexp_replace(translate(upper(coalesce(code, '')), 'OIL', '011'), '[^0-9A-Z]', '', 'g'), 'sha256');
+$$;
+
+create or replace function public.has_recovery_code() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from recovery_codes where person = auth.uid());
+$$;
+
+-- A new code for the signed-in person. Asks for the password, so a phone left open isn't enough.
+create or replace function public.new_recovery_code(current_password text) returns text
+language plpgsql security definer set search_path = public, extensions as $$
+declare
+  letters constant text := '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  b bytea := extensions.gen_random_bytes(12);
+  code text := '';
+begin
+  if not exists (
+    select 1 from auth.users
+    where id = auth.uid() and encrypted_password <> '' and encrypted_password = extensions.crypt(coalesce(current_password, ''), encrypted_password)
+  ) then raise exception 'That password is not right'; end if;
+  for i in 0..11 loop
+    code := code || case when i in (4, 8) then '-' else '' end || substr(letters, (get_byte(b, i) & 31) + 1, 1);
+  end loop;
+  insert into recovery_codes (person, code_hash) values (auth.uid(), public.recovery_hash(code))
+    on conflict (person) do update set code_hash = excluded.code_hash, created_at = now();
+  return code;
+end;
+$$;
+
+-- Sets a new password with the code. Says only "no" when the number or the code is wrong,
+-- so nobody can find out who has an account. Signs the person out everywhere else.
+create or replace function public.reset_password(login text, code text, new_password text) returns boolean
+language plpgsql security definer set search_path = public, extensions as $$
+declare who uuid;
+begin
+  if length(coalesce(new_password, '')) < 8 then raise exception 'The password needs at least 8 characters'; end if;
+  delete from recovery_codes r using auth.users u
+    where u.id = r.person and u.email = lower(btrim(login)) and r.code_hash = public.recovery_hash(code)
+    returning r.person into who;
+  if who is null then return false; end if;
+  update auth.users
+    set encrypted_password = extensions.crypt(new_password, extensions.gen_salt('bf')), updated_at = now()
+    where id = who;
+  delete from auth.sessions where user_id = who;
+  return true;
+end;
+$$;
+revoke execute on function public.recovery_hash(text) from public, anon, authenticated;
+revoke execute on function public.has_recovery_code(), public.new_recovery_code(text) from public, anon;
+revoke execute on function public.reset_password(text, text, text) from public;
+grant execute on function public.has_recovery_code(), public.new_recovery_code(text) to authenticated;
+grant execute on function public.reset_password(text, text, text) to anon, authenticated;
+
 -- Helpers used by the rules above: not callable by visitors.
 revoke execute on function public.fabric_barcode(), public.handle_new_user() from public, anon, authenticated;
 revoke execute on function public.is_admin(), public.is_member(), public.my_branch(), public.can_use_fabric(uuid) from public, anon;

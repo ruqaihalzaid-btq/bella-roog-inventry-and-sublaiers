@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { useStore } from "@/lib/store";
 import { LOGO } from "./ui";
 import { normalPhone, phoneLogin } from "@/lib/phone";
+import { firstRecoveryCode, resetWithCode } from "@/lib/recovery";
 
 type Mode = "in" | "up" | "forgot";
 
@@ -32,6 +33,8 @@ function Frame({ children }: { children: React.ReactNode }) {
 }
 
 export function Login() {
+  const { auth } = useStore();
+  const [code, setCode] = useState("");
   const [mode, setMode] = useState<Mode>("in");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -50,6 +53,14 @@ export function Login() {
       if (mode === "in") {
         const { error } = await supabase.auth.signInWithPassword({ email: phoneLogin(digits), password });
         if (error) throw error;
+        auth.setRecoveryCode(await firstRecoveryCode(password));
+      } else if (mode === "forgot") {
+        if (!(await resetWithCode(phoneLogin(digits), code, password))) {
+          throw new Error("The mobile number and recovery code don't match. Check both and try again.");
+        }
+        const { error } = await supabase.auth.signInWithPassword({ email: phoneLogin(digits), password });
+        if (error) throw error;
+        auth.setRecoveryCode(await firstRecoveryCode(password)); // each code works once
       } else {
         const { data, error } = await supabase.auth.signUp({
           email: phoneLogin(digits),
@@ -58,6 +69,7 @@ export function Login() {
         });
         if (error) throw error;
         if (!data.session) throw new Error("email not confirmed");
+        auth.setRecoveryCode(await firstRecoveryCode(password));
       }
     } catch (err) {
       setMsg({ ok: false, text: nice(err instanceof Error ? err.message : "Something went wrong") });
@@ -71,7 +83,7 @@ export function Login() {
     up: ["Create account", "إنشاء حساب"],
     forgot: ["Forgot password", "نسيت كلمة المرور"],
   };
-  const go = (m: Mode) => { setMode(m); setMsg(null); };
+  const go = (m: Mode) => { setMode(m); setMsg(null); setPassword(""); setCode(""); };
 
   return (
     <Frame>
@@ -79,13 +91,13 @@ export function Login() {
         <h1 className="auth-h">{titles[mode][0]}</h1>
         <div className="ar">{titles[mode][1]}</div>
       </div>
-      {mode === "forgot" ? (
+      {mode === "forgot" && (
         <>
-          <p style={{ margin: 0 }}>Ask the admin to set a new password for you on the Team page. Then sign in with it.</p>
-          <p className="ar" dir="rtl" style={{ margin: 0 }}>اطلب من المسؤول تعيين كلمة مرور جديدة لك من صفحة الفريق، ثم سجّل الدخول بها.</p>
+          <p style={{ margin: 0 }}>Set a new password with the recovery code you saved when you signed in.</p>
+          <p className="ar" dir="rtl" lang="ar" style={{ margin: 0 }}>عيّني كلمة مرور جديدة باستخدام رمز الاسترداد الذي حفظتِه عند تسجيل الدخول.</p>
         </>
-      ) : (
-        <form onSubmit={submit} style={{ display: "grid", gap: 12 }}>
+      )}
+      <form onSubmit={submit} style={{ display: "grid", gap: 12 }}>
           {mode === "up" && (
             <label>
               <span className="label">Your name · الاسم</span>
@@ -106,27 +118,35 @@ export function Login() {
               required
             />
           </label>
+          {mode === "forgot" && (
+            <label>
+              <span className="label">Recovery code · رمز الاسترداد</span>
+              <input className="fld" dir="ltr" value={code} onChange={(e) => setCode(e.target.value)} placeholder="XXXX-XXXX-XXXX" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={20} required />
+            </label>
+          )}
           <label>
-            <span className="label">Password · كلمة المرور{mode === "up" ? " (at least 8 characters)" : ""}</span>
+            <span className="label">{mode === "forgot" ? "New password · كلمة المرور الجديدة" : "Password · كلمة المرور"}{mode === "in" ? "" : " (at least 8 characters)"}</span>
             <input
               className="fld"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              autoComplete={mode === "up" ? "new-password" : "current-password"}
-              minLength={mode === "up" ? 8 : undefined}
+              autoComplete={mode === "in" ? "current-password" : "new-password"}
+              minLength={mode === "in" ? undefined : 8}
               required
             />
           </label>
           <button className="btn" style={{ minHeight: 50 }} disabled={busy}>
-            {busy ? "Please wait…" : mode === "in" ? "Sign in" : "Create account"}
+            {busy ? "Please wait…" : mode === "in" ? "Sign in" : mode === "forgot" ? "Set new password" : "Create account"}
           </button>
           {msg && (
             <div className={msg.ok ? "note" : "err"} role={msg.ok ? "status" : "alert"}>
               {msg.text}
             </div>
           )}
-        </form>
+      </form>
+      {mode === "forgot" && (
+        <p className="hint" style={{ margin: 0 }}>No recovery code? Ask the admin to set a new password for you on the Team page. · ليس لديك رمز؟ اطلبي من المسؤول تعيين كلمة مرور جديدة.</p>
       )}
       <div className="auth-links">
         {mode !== "in" && <button type="button" onClick={() => go("in")}>Back to sign in</button>}
