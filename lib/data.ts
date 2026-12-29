@@ -98,7 +98,8 @@ export function checkSupplier(x: SupplierFields): string {
   return "";
 }
 
-export type Role = "admin" | "input" | "pending";
+/** pending: signed up and waiting for the admin. rejected: the admin said no, or took access away. */
+export type Role = "admin" | "input" | "pending" | "rejected";
 export type Person = { id: string; name: string; nameAr: string; role: Role; contact: string; branch: Branch };
 
 export type Entry = {
@@ -244,7 +245,7 @@ export const PERMISSIONS: [string, boolean, boolean][] = [
   ["Set reorder levels and suppliers", true, false],
   ["Approve or reject entries", true, false],
   ["Manage suppliers, their contacts and orders", true, false],
-  ["Invite or remove users", true, false],
+  ["Invite, approve, reject or remove users", true, false],
   ["Set a new password for someone", true, false],
   ["Back up everything", true, false],
 ];

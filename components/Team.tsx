@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BRANCHES, BRANCH_IDS, FIELD_LABELS, PERMISSIONS, fmtQty, fmtWhen, type FabricFields, type FabricRequest } from "@/lib/data";
+import { BRANCHES, BRANCH_IDS, FIELD_LABELS, PERMISSIONS, fmtQty, fmtWhen, type FabricFields, type FabricRequest, type Person } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import Backup from "./Backup";
 import { remote } from "@/lib/remote";
@@ -53,6 +53,45 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
     const at = Math.max(0, ...s.entries.filter((x) => x.by === id).map((x) => x.at), ...s.requests.filter((x) => x.by === id).map((x) => x.at));
     return at ? `Last entry ${fmtWhen(at, now).toLowerCase()}` : "No entries yet";
   };
+  const newPeople = s.people.filter((p) => p.role === "pending");
+  // People who can work here first; anyone without access last.
+  const team = s.people.filter((p) => p.role !== "pending").sort((a, b) => Number(a.role === "rejected") - Number(b.role === "rejected"));
+  const toCheck = newPeople.length + waiting.length;
+  const branchPick = (p: Person) => (
+    <div className="chips" role="group" aria-label={`Branch for ${p.name}`}>
+      {BRANCH_IDS.map((b) => (
+        <button
+          key={b}
+          className="chip"
+          aria-pressed={p.branch === b}
+          onClick={async () => {
+            if (p.branch !== b && (await d({ type: "setPersonBranch", id: p.id, branch: b }))) notify(`${p.name} now works in ${BRANCHES[b].name}`);
+          }}
+        >
+          {BRANCHES[b].flag} {BRANCHES[b].name}
+        </button>
+      ))}
+    </div>
+  );
+  const personRow = (p: Person) => (
+    <div className="list-row" key={p.id}>
+      <span className="av small" aria-hidden="true">{(p.name[0] ?? "?").toUpperCase()}</span>
+      <div className="what">
+        <b>{p.name}</b>
+        <span dir="ltr" style={{ textAlign: "start" }}>{p.contact || "No mobile number"}</span>
+      </div>
+      <span className="pill dark">New user</span>
+      {branchPick(p)}
+      <div className="acts">
+        <button className="btn ghost sm" aria-label={`Reject ${p.name}`} onClick={async () => { if (await d({ type: "setRole", id: p.id, role: "rejected" })) notify(`${p.name} was rejected and can't see anything`); }}>
+          Reject
+        </button>
+        <button className="btn sm" aria-label={`Approve ${p.name}`} onClick={async () => { if (await d({ type: "setRole", id: p.id, role: "input" })) notify(`${p.name} approved for ${BRANCHES[p.branch].name}`); }}>
+          Approve
+        </button>
+      </div>
+    </div>
+  );
   const row = (it: Item) => (it.kind === "entry" ? entryRow(it.id) : requestRow(it.id));
 
   const show = (k: keyof FabricFields, v: unknown, unit: string) =>
@@ -100,16 +139,15 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
         <span className="pill">{r.kind === "add" ? "New fabric" : "Change"}</span>
         {r.status === "waiting" ? (
           <div className="acts">
-            <button className="btn ghost sm" onClick={() => { d({ type: "reviewRequest", id: r.id, ok: false }); notify("Request rejected"); }}>
+            <button className="btn ghost sm" onClick={async () => { if (await d({ type: "reviewRequest", id: r.id, ok: false })) notify("Request rejected"); }}>
               Reject
             </button>
             <button
               className="btn sm"
               disabled={gone}
-              onClick={() => {
+              onClick={async () => {
                 if (r.kind === "add") return setApproving(r);
-                d({ type: "reviewRequest", id: r.id, ok: true });
-                notify("Approved, fabric updated");
+                if (await d({ type: "reviewRequest", id: r.id, ok: true })) notify("Approved, fabric updated");
               }}
             >
               Approve
@@ -141,10 +179,10 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
         <span className={e.kind === "received" ? "pill dark" : "pill"}>{e.kind === "used" ? "Used" : "Received"}</span>
         {e.status === "waiting" ? (
           <div className="acts">
-            <button className="btn ghost sm" onClick={() => { d({ type: "review", id: e.id, ok: false }); notify("Entry rejected"); }}>
+            <button className="btn ghost sm" onClick={async () => { if (await d({ type: "review", id: e.id, ok: false })) notify("Entry rejected"); }}>
               Reject
             </button>
-            <button className="btn sm" disabled={!f} onClick={() => { d({ type: "review", id: e.id, ok: true }); notify("Approved, stock updated"); }}>
+            <button className="btn sm" disabled={!f} onClick={async () => { if (await d({ type: "review", id: e.id, ok: true })) notify("Approved, stock updated"); }}>
               Approve
             </button>
           </div>
@@ -168,15 +206,15 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
         </button>
       </header>
 
-      <section className="panel" aria-label="Entries to review">
+      <section className="panel" aria-label="Waiting for your approval">
         <div className="panel-h">
           <h2 className="sec">Waiting for your approval</h2>
-          <span className="eyebrow">{waiting.length ? `${waiting.length} waiting` : "All checked"}</span>
+          <span className="eyebrow">{toCheck ? `${toCheck} waiting` : "All checked"}</span>
         </div>
-        {waiting.length ? (
-          waiting.map(row)
-        ) : (
-          <div className="empty">Nothing waiting. Entries, new fabrics and fabric changes from input users show up here.</div>
+        {newPeople.map(personRow)}
+        {waiting.map(row)}
+        {toCheck === 0 && (
+          <div className="empty">Nothing waiting. New users, and the entries, fabrics and changes your staff send, show up here to approve or reject.</div>
         )}
         {reviewed.length > 0 && (
           <>
@@ -192,7 +230,7 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
         <section className="panel" aria-label="Invite someone" style={{ padding: 18, display: "grid", gap: 10 }}>
           <h2 className="sec">Invite someone</h2>
           <p style={{ margin: 0 }}>
-            Send them this link. They tap <b>Create an account</b> and sign up with their mobile number, then they show up below as waiting, and you tap <b>Give input access</b>.
+            Send them this link. They tap <b>Create an account</b> and sign up with their mobile number, then they show up under <b>Waiting for your approval</b>. Choose their branch and tap <b>Approve</b>.
           </p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             <code style={{ background: "var(--bg)", padding: "10px 12px", borderRadius: 12, flex: "1 1 240px" }}>{typeof window === "undefined" ? "" : window.location.href.split("#")[0]}</code>
@@ -214,7 +252,7 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
       {auth.shared && <Backup notify={notify} />}
 
       <section className="people" aria-label="People">
-        {s.people.map((p, i) => (
+        {team.map((p, i) => (
           <article key={p.id} className={p.role === "admin" ? "person admin" : "person"}>
             <div className="top">
               <span className="av">{p.role === "admin" ? "A" : auth.shared ? (p.name[0] ?? "?").toUpperCase() : i}</span>
@@ -224,8 +262,8 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
               </div>
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-              <span className={p.role === "pending" ? "pill low" : "pill"}>{p.role === "admin" ? "Admin" : p.role === "input" ? "Input only" : "Waiting for access"}</span>
-              <span className="meta">{p.role === "admin" ? "Owner" : p.role === "pending" ? "New sign-up" : lastSeen(p.id)}</span>
+              <span className={p.role === "rejected" ? "pill rejected" : "pill"}>{p.role === "admin" ? "Admin" : p.role === "input" ? "Input only" : "No access"}</span>
+              <span className="meta">{p.role === "admin" ? "Owner" : lastSeen(p.id)}</span>
             </div>
             <div className="meta">
               {p.role === "admin"
@@ -234,37 +272,19 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
                   ? `Works in ${BRANCHES[p.branch].name}: records sales in ${BRANCHES[p.branch].cur}, fabric used and received, suggests new fabrics and changes, and sees ${BRANCHES[p.branch].name} stock.`
                   : "Can't see or record anything until you give access."}
             </div>
-            {p.role !== "admin" && (
-              <div className="chips" role="group" aria-label={`Branch for ${p.name}`}>
-                {BRANCH_IDS.map((b) => (
-                  <button
-                    key={b}
-                    className="chip"
-                    aria-pressed={p.branch === b}
-                    onClick={() => {
-                      if (p.branch === b) return;
-                      d({ type: "setPersonBranch", id: p.id, branch: b });
-                      notify(`${p.name} now works in ${BRANCHES[b].name}`);
-                    }}
-                  >
-                    {BRANCHES[b].flag} {BRANCHES[b].name}
-                  </button>
-                ))}
-              </div>
-            )}
-            {auth.shared && p.role === "pending" && (
-              <button className="btn sm" onClick={() => { d({ type: "setRole", id: p.id, role: "input" }); notify(`${p.name} can now record fabric`); }}>
-                Give input access
+            {p.role !== "admin" && branchPick(p)}
+            {p.role === "rejected" && (
+              <button className="btn sm" onClick={async () => { if (await d({ type: "setRole", id: p.id, role: "input" })) notify(`${p.name} can now record fabric`); }}>
+                Give access
               </button>
             )}
             {auth.shared && p.role === "input" && (
               <button
                 className={removing === p.id ? "btn red sm" : "btn ghost sm"}
-                onClick={() => {
+                onClick={async () => {
                   if (removing !== p.id) return setRemoving(p.id);
-                  d({ type: "setRole", id: p.id, role: "pending" });
                   setRemoving("");
-                  notify(`${p.name} no longer has access`);
+                  if (await d({ type: "setRole", id: p.id, role: "rejected" })) notify(`${p.name} no longer has access`);
                 }}
               >
                 {removing === p.id ? "Tap again to remove access" : "Remove access"}

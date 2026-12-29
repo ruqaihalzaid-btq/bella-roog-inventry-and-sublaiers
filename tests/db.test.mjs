@@ -509,3 +509,16 @@ test("a backup puts back everything that was deleted, and changes nothing else",
   assert.equal((await rows("admin", "select phone from suppliers where id = 's1'"))[0].phone, "changed later");
   assert.ok(await fabric("Restore"));
 });
+
+test("a rejected person sees and records nothing, and can be let in later", async () => {
+  const f = await fabric("Ruby");
+  await as("admin", "update profiles set role = 'rejected', branch = 'kw' where id = $1", [ids.u2]);
+  for (const t of ["fabrics", "suppliers", "fabric_types", "fabric_costs"]) assert.equal((await rows("u2", `select * from ${t}`)).length, 0, t);
+  await fails("u2", "insert into entries (kind, fabric_id, qty) values ('used', $1, 1)", [f.id], /row-level security/);
+  await fails("u2", "insert into sales (branch, amount) values ('kw', 5)", [], /row-level security/);
+  await as("u2", "update profiles set role = 'input' where id = $1", [ids.u2]);
+  assert.equal((await rows("u2", "select role from profiles"))[0].role, "rejected", "can't let themselves in");
+  await as("admin", "update profiles set role = 'input' where id = $1", [ids.u2]);
+  assert.ok((await rows("u2", "select * from fabrics")).length > 0);
+  await fails("admin", "update profiles set role = 'boss' where id = $1", [ids.u2], /check constraint/);
+});

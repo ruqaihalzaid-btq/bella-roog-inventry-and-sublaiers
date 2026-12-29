@@ -31,6 +31,9 @@ A Next.js app (static export). Switch between **Admin** and **User 1–3** at th
 - **Fabric photos:** in Add fabric and Edit, the admin adds, changes or removes a photo of the fabric. It is
   shrunk to 800 px (which also drops hidden details such as location) and kept in private storage; staff see
   the photos of their own branch only. In the export file, `has_photo` says whether a fabric has one.
+- **New users:** everyone who signs up waits on Team, under **Waiting for your approval**, together with what staff
+  send. The admin picks their branch and taps **Approve** or **Reject**. Rejected people see nothing; the admin can
+  still give them access later. A banner on every admin page says when something is waiting.
 - **Backup:** on Team, the admin taps **Back up everything** once a week. It saves one .zip with all tables of
   both branches (Excel files plus `backup.json`, an exact copy) and the photos. Passwords and recovery codes are
   never in it. `supabase/restore.sql` puts back missing rows from `backup.json` without changing existing ones.
@@ -86,7 +89,7 @@ To connect it (the database project is `bella-roog-fabric-stock`; steps 1 and 2 
    ```
 
    Signing up never makes anyone the admin, because the website is public.
-   After that the admin gives others access on the Team page (**Give input access**).
+   After that the admin approves or rejects each new user on the Team page.
 
 **If the admin forgets their own password and has no recovery code:** in Supabase open **SQL Editor > New query**, paste this
 with your new password and your number (country code, digits only), and press **Run**:

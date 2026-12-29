@@ -157,15 +157,17 @@ export function Login() {
   );
 }
 
-export function Waiting({ name }: { name: string }) {
+export function Waiting({ name, rejected }: { name: string; rejected?: boolean }) {
   const { auth } = useStore();
   return (
     <Frame>
       <h1 className="auth-h">Hello, {name}</h1>
       <p style={{ margin: 0, color: "var(--muted)" }}>
-        Your account is ready. The admin needs to give you access before you can record fabric. This page updates by itself once they do.
+        {rejected
+          ? "The admin has not given this account access. If you think this is a mistake, speak to the admin."
+          : "Your account is ready. The admin needs to give you access before you can record fabric. This page updates by itself once they do."}
       </p>
-      <p className="ar" dir="rtl" style={{ margin: 0 }}>حسابك جاهز. بانتظار موافقة المسؤول.</p>
+      <p className="ar" dir="rtl" style={{ margin: 0 }}>{rejected ? "لم يمنح المسؤول هذا الحساب صلاحية الدخول. تواصلي مع المسؤول إذا كان ذلك خطأ." : "حسابك جاهز. بانتظار موافقة المسؤول."}</p>
       <button className="btn ghost" onClick={auth.signOut}>Sign out</button>
     </Frame>
   );

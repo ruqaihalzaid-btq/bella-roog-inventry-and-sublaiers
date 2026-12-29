@@ -9,9 +9,12 @@ create table if not exists public.profiles (
   id uuid primary key references auth.users on delete cascade,
   name text not null default '',
   email text,
-  role text not null default 'pending' check (role in ('admin', 'input', 'pending')),
+  role text not null default 'pending' check (role in ('admin', 'input', 'pending', 'rejected')),
   created_at timestamptz not null default now()
 );
+-- rejected = the admin said no, or took access away. Like pending, it can't see or record anything.
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles add constraint profiles_role_check check (role in ('admin', 'input', 'pending', 'rejected'));
 alter table public.profiles add column if not exists phone text not null default '';
 -- Which sales branch someone works in: kw = Kuwait (KD), bh = Bahrain (BD).
 alter table public.profiles add column if not exists branch text not null default 'kw' check (branch in ('kw', 'bh'));

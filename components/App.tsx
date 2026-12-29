@@ -47,8 +47,8 @@ function Shell() {
   }
 
   const me = s.people.find((p) => p.id === s.userId);
-  if (auth.shared && (!me || me.role === "pending")) {
-    return <Waiting name={me?.name ?? ""} />;
+  if (auth.shared && (!me || me.role === "pending" || me.role === "rejected")) {
+    return <Waiting name={me?.name ?? ""} rejected={me?.role === "rejected"} />;
   }
   if (!me) return <Loading />;
 
@@ -118,6 +118,15 @@ function Shell() {
               </button>
             ))}
           </div>
+        )}
+        {isAdmin && view !== "team" && teamCount > 0 && (
+          <a className="todo" href="#team">
+            <span>
+              <b>Waiting for your approval:</b>{" "}
+              {[pendingPeople && `${pendingPeople} new user${pendingPeople === 1 ? "" : "s"}`, waiting && `${waiting} ${waiting === 1 ? "entry" : "entries"} from staff`].filter(Boolean).join(" and ")}
+            </span>
+            <span className="go">Review</span>
+          </a>
         )}
         {!isAdmin ? (
           <Entry me={me} notify={notify} />

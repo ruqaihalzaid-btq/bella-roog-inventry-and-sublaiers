@@ -148,6 +148,10 @@ table.inv { width: 100%; border-collapse: collapse; }
 .list-row .what span { font-size: 13px; color: var(--muted); }
 
 /* Team */
+.av.small { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--line); font-weight: 600; }
+.list-row .chips { flex: 0 1 auto; }
+.todo { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px 12px 18px; border-radius: 16px; background: var(--accent); color: #fff; text-decoration: none; font-size: 14px; }
+.todo .go { flex: none; padding: 8px 16px; border-radius: 999px; background: #fff; color: var(--ink); font-weight: 600; font-size: 13px; }
 .people { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
 .person { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
 .person.admin { background: var(--ink); color: #fff; border-color: var(--ink); }
