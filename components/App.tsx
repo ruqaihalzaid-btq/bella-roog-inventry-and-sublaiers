@@ -26,7 +26,7 @@ function Shell() {
   const { s, all, branch, d, auth, error, clearError, loaded } = useStore();
   const [view, setView] = useState<View>("inventory");
   const [toast, setToast] = useState("");
-  const notify = useCallback((m: string) => setToast(m), []);
+  const notify = useCallback((m: string) => { clearError(); setToast(m); }, [clearError]); // good news replaces an old error
   const clear = useCallback(() => setToast(""), []);
 
   useEffect(() => {

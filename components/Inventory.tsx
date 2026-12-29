@@ -253,17 +253,28 @@ function AddFabric({ onClose, notify }: { onClose: () => void; notify: (m: strin
     setF((o) => ({ ...o, supplierId: hit.id }));
   }, [s.suppliers]);
   const priceErr = checkMoney(money(f.price), true) || checkMoney(money(f.cost), true);
-  const ok = f.name.trim() && f.colour.trim() && s.types.some((t) => t.name === f.type) && f.supplierId && Number(f.qty) >= 0 && Number(f.reorder) >= 0 && !priceErr;
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const err = !f.name.trim() ? "Enter the fabric name in English"
+    : !f.colour.trim() ? "Enter the colour in English"
+    : !s.types.some((t) => t.name === f.type) ? "Choose a fabric type"
+    : !f.supplierId ? "Add a supplier first, with the New supplier button"
+    : !(Number(f.qty) >= 0) ? "Stock must be 0 or more"
+    : !(Number(f.reorder) >= 0) ? "Reorder level must be 0 or more"
+    : priceErr;
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   return (
     <>
     <Dialog title={`Add fabric · ${BRANCHES[branch].flag} ${BRANCHES[branch].name}`} onClose={newSupplier || typesOpen ? stay : onClose}>
       <form
         style={{ display: "grid", gap: 12 }}
-        onSubmit={(e) => {
+        noValidate
+        onSubmit={async (e) => {
           e.preventDefault();
-          if (!ok) return;
-          d({
+          setTried(true);
+          if (err || busy) return;
+          setBusy(true);
+          const saved = await d({
             type: "addFabric",
             fabric: {
               name: f.name.trim(), colour: f.colour.trim(), nameAr: f.nameAr.trim(), colourAr: f.colourAr.trim(), type: f.type, hex: f.hex,
@@ -271,6 +282,8 @@ function AddFabric({ onClose, notify }: { onClose: () => void; notify: (m: strin
               branch, price: money(f.price), cost: money(f.cost), photo: f.photo,
             },
           });
+          setBusy(false);
+          if (!saved) return; // the form stays open, nothing typed is lost
           notify(`${f.colour} ${f.name} added`);
           onClose();
         }}
@@ -318,10 +331,10 @@ function AddFabric({ onClose, notify }: { onClose: () => void; notify: (m: strin
           <label><span className="label">Reorder at</span><input className="fld" type="number" min="0" step="1" inputMode="numeric" value={f.reorder} onChange={set("reorder")} /></label>
         </div>
         <PriceFields branch={branch} price={f.price} cost={f.cost} setPrice={(v) => setF({ ...f, price: v })} setCost={(v) => setF({ ...f, cost: v })} />
-        {priceErr && <div className="err" role="alert">{priceErr}</div>}
-        <div className="row2">
+        <div className="row2 save-row">
+          {tried && err && <div className="err" role="alert">{err}</div>}
           <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
-          <button className="btn" disabled={!ok}>Add fabric</button>
+          <button className="btn" disabled={busy}>{busy ? "Saving…" : "Add fabric"}</button>
         </div>
       </form>
     </Dialog>
@@ -352,6 +365,7 @@ function EditFabric({ f, onClose, notify, onPrint }: { f: Fabric; onClose: () =>
   const [cost, setCost] = useState(f.cost ? String(f.cost) : "");
   const [photo, setPhoto] = useState(f.photo);
   const [sure, setSure] = useState(false);
+  const [busy, setBusy] = useState(false);
   const priceErr = checkMoney(money(price), true) || checkMoney(money(cost), true);
   const err = checkFields(details, "add") || (s.types.some((t) => t.name === x.type) ? "" : "Choose a fabric type") || priceErr;
   return (
@@ -359,10 +373,13 @@ function EditFabric({ f, onClose, notify, onPrint }: { f: Fabric; onClose: () =>
     <Dialog title={`${f.colour} ${f.name.toLowerCase()}`} onClose={typesOpen ? stay : onClose}>
       <form
         style={{ display: "grid", gap: 12 }}
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
-          if (err) return;
-          d({ type: "editFabric", id: f.id, details, qty: Math.max(0, Number(qty)), reorder: Math.max(0, Number(reorder)), price: money(price), cost: money(cost), photo: photo === f.photo ? undefined : photo });
+          if (err || busy) return;
+          setBusy(true);
+          const saved = await d({ type: "editFabric", id: f.id, details, qty: Math.max(0, Number(qty)), reorder: Math.max(0, Number(reorder)), price: money(price), cost: money(cost), photo: photo === f.photo ? undefined : photo });
+          setBusy(false);
+          if (!saved) return;
           notify("Fabric updated");
           onClose();
         }}
@@ -401,10 +418,10 @@ function EditFabric({ f, onClose, notify, onPrint }: { f: Fabric; onClose: () =>
           </button>
         </div>
         <PriceFields branch={f.branch} price={price} cost={cost} setPrice={setPrice} setCost={setCost} />
-        {err && <div className="err" role="alert">{err}</div>}
-        <div className="row2">
+        <div className="row2 save-row">
+          {err && <div className="err" role="alert">{err}</div>}
           <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
-          <button className="btn" disabled={!!err}>Save</button>
+          <button className="btn" disabled={!!err || busy}>{busy ? "Saving…" : "Save"}</button>
         </div>
         <button
           type="button"

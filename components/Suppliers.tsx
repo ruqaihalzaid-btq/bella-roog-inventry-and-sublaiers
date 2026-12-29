@@ -169,6 +169,7 @@ export function SupplierForm({ x, onClose, notify, onAdded }: {
   );
   const lastPhoto = useRef<Partial<SupplierFields>>({});
   const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(false);
   const inUse = x ? all.fabrics.filter((y) => y.supplierId === x.id).length : 0;
   const err = checkSupplier(f);
@@ -178,13 +179,16 @@ export function SupplierForm({ x, onClose, notify, onAdded }: {
       <form
         style={{ display: "grid", gap: 12 }}
         noValidate
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
           setTried(true);
-          if (err) return;
+          if (err || busy) return;
           const supplier = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim()])) as SupplierFields;
-          d(x ? { type: "editSupplier", id: x.id, supplier } : { type: "addSupplier", supplier });
+          setBusy(true);
           if (!x) onAdded?.(supplier.name);
+          const saved = await d(x ? { type: "editSupplier", id: x.id, supplier } : { type: "addSupplier", supplier });
+          setBusy(false);
+          if (!saved) return; // the form stays open, nothing typed is lost
           notify(x ? "Supplier updated" : `${supplier.name} added`);
           onClose();
         }}
@@ -212,9 +216,9 @@ export function SupplierForm({ x, onClose, notify, onAdded }: {
           <label><span className="label">Minimum order</span><input className="fld" value={f.minOrder} onChange={set("minOrder")} placeholder="50 m" maxLength={60} /></label>
         </div>
         {tried && err && <div className="err" role="alert">{err}</div>}
-        <div className="row2">
+        <div className="row2 save-row">
           <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
-          <button className="btn">{x ? "Save" : "Add supplier"}</button>
+          <button className="btn" disabled={busy}>{busy ? "Saving…" : x ? "Save" : "Add supplier"}</button>
         </div>
         {x && (inUse > 0 ? (
           <p className="hint">To remove this supplier, first remove its {inUse === 1 ? "fabric" : `${inUse} fabrics`} (both branches count).</p>

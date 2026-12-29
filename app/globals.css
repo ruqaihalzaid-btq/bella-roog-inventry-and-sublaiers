@@ -216,10 +216,13 @@ table.inv { width: 100%; border-collapse: collapse; }
 
 /* Dialog */
 .scrim { position: fixed; inset: 0; background: rgba(10, 10, 10, 0.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 40; }
-.dialog { background: var(--card); border-radius: 22px; padding: 22px; width: 100%; max-width: 440px; max-height: 90vh; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+.dialog { background: var(--card); border-radius: 22px; padding: 22px; width: 100%; max-width: 440px; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 14px; }
 .dialog h2 { font-family: var(--display); font-size: 28px; font-weight: 600; }
 .dialog .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .dialog select.fld { appearance: auto; }
+/* The save buttons stay in view while the form scrolls. */
+.save-row { position: sticky; bottom: -22px; z-index: 2; margin: 0 -22px; padding: 12px 22px calc(12px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); }
+.save-row .err { grid-column: 1 / -1; margin: 0; }
 
 @media (max-width: 1100px) {
   .sup-grid { grid-template-columns: 1fr; }
@@ -247,8 +250,9 @@ table.inv { width: 100%; border-collapse: collapse; }
   .toast { bottom: 84px; }
 }
 @media (max-width: 600px) {
-  .head .acts { width: 100%; }
-  .head .acts .btn { flex: 1; }
+  .head .acts { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+  .head .acts .btn { padding: 0 10px; }
+  .head .acts .btn:only-child { grid-column: 1 / -1; }
   .tools { padding: 0 14px 12px; }
   .search { flex: 1 1 100%; }
   .inv thead { display: none; }

@@ -230,7 +230,8 @@ type Ctx = {
   all: State;
   /** The branch being shown: the admin's choice, or the input user's own branch. */
   branch: Branch;
-  d: (a: Action) => void; auth: Auth; error: string; clearError: () => void; loaded: boolean;
+  /** Makes a change. Resolves to true once it is saved, false if it was not (the reason is in `error`). */
+  d: (a: Action) => Promise<boolean>; auth: Auth; error: string; clearError: () => void; loaded: boolean;
 };
 const C = createContext<Ctx | null>(null);
 const KEY = "bella-roog-inventory-v3";
@@ -338,15 +339,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [userId, refresh]);
 
   const d = useCallback(
-    (a: Action) => {
-      if (!isShared || a.type === "setLang" || a.type === "load" || a.type === "viewBranch") return dispatch(a);
-      if (a.type === "setUser" || a.type === "reset") return;
-      runRemote(a)
-        .then(refresh)
-        .catch((e) => {
-          setError(e instanceof Error ? e.message : "Something went wrong");
-          refresh();
-        });
+    async (a: Action): Promise<boolean> => {
+      if (!isShared || a.type === "setLang" || a.type === "load" || a.type === "viewBranch") {
+        dispatch(a);
+        return true;
+      }
+      if (a.type === "setUser" || a.type === "reset") return true;
+      try {
+        await runRemote(a);
+      } catch (e) {
+        const m = e instanceof Error ? e.message : "Something went wrong";
+        setError(/load failed|failed to fetch|network/i.test(m) ? "Not saved: no internet connection. Try again." : `Not saved: ${m}`);
+        refresh();
+        return false;
+      }
+      await refresh();
+      return true;
     },
     [refresh],
   );
@@ -359,6 +367,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return { ...s, fabrics, orders: s.orders.filter((o) => ids.has(o.fabricId)) };
   }, [s, branch]);
 
+  const clearError = useCallback(() => setError(""), []);
   const auth: Auth = {
     shared: isShared,
     ready,
@@ -372,7 +381,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <C.Provider value={{ s: view, all: s, branch, d, auth, error, clearError: () => setError(""), loaded }}>{children}</C.Provider>
+    <C.Provider value={{ s: view, all: s, branch, d, auth, error, clearError, loaded }}>{children}</C.Provider>
   );
 }
 
