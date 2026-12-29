@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer,
 import type { Session } from "@supabase/supabase-js";
 import {
   FABRICS, PEOPLE, REQUEST_FIELDS, SUPPLIERS, checkFields, checkMoney, checkSupplier, seedEntries, seedOrders, seedRequests, seedSales, unitFor,
-  type Branch, type Entry, type Fabric, type FabricFields, type FabricRequest, type Order, type Person, type Sale, type Supplier, type SupplierFields,
+  type Branch, type Entry, type Fabric, type FabricDetails, type FabricFields, type FabricRequest, type Order, type Person, type Sale, type Supplier, type SupplierFields,
 } from "./data";
 import { fetchAll, remote } from "./remote";
 import { nextBarcode } from "./barcode";
@@ -24,7 +24,7 @@ export type Action =
   | { type: "saveEntry"; entry: Omit<Entry, "id" | "at" | "status">; approved?: boolean }
   | { type: "review"; id: string; ok: boolean }
   | { type: "addFabric"; fabric: Omit<Fabric, "id" | "barcode"> }
-  | { type: "editFabric"; id: string; qty: number; reorder: number; price: number; cost: number; /** A new photo, "" to remove it; left out when unchanged. */ photo?: string }
+  | { type: "editFabric"; id: string; details: FabricDetails; qty: number; reorder: number; price: number; cost: number; /** A new photo, "" to remove it; left out when unchanged. */ photo?: string }
   | { type: "deleteFabric"; id: string }
   | { type: "createOrder"; fabricId: string; qty: number }
   | { type: "receiveOrder"; id: string }
@@ -79,7 +79,8 @@ function reducer(s: State, a: Action): State {
     case "addFabric":
       return { ...s, fabrics: [...s.fabrics, { ...a.fabric, id: uid(), barcode: nextBarcode(a.fabric.branch, s.fabrics.map((f) => f.barcode)) }] };
     case "editFabric":
-      return { ...s, fabrics: s.fabrics.map((f) => (f.id === a.id ? { ...f, qty: a.qty, reorder: a.reorder, price: a.price, cost: a.cost, photo: a.photo ?? f.photo } : f)) };
+      if (checkFields(a.details, "add")) return s;
+      return { ...s, fabrics: s.fabrics.map((f) => (f.id === a.id ? { ...f, ...a.details, unit: unitFor(a.details.type), qty: a.qty, reorder: a.reorder, price: a.price, cost: a.cost, photo: a.photo ?? f.photo } : f)) };
     case "deleteFabric":
       return { ...s, fabrics: s.fabrics.filter((f) => f.id !== a.id) };
     case "createOrder":
@@ -161,8 +162,11 @@ async function runRemote(a: Action) {
       return remote.review(a.id, a.ok);
     case "addFabric":
       return remote.addFabric(a.fabric);
-    case "editFabric":
-      return remote.editFabric(a.id, a.qty, a.reorder, a.price, a.cost, a.photo);
+    case "editFabric": {
+      const err = checkFields(a.details, "add");
+      if (err) throw new Error(err);
+      return remote.editFabric(a.id, a.details, a.qty, a.reorder, a.price, a.cost, a.photo);
+    }
     case "deleteFabric":
       return remote.deleteFabric(a.id);
     case "createOrder":

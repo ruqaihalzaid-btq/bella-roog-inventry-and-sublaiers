@@ -1,4 +1,4 @@
-import type { Branch, Entry, Fabric, FabricFields, FabricRequest, FabricType, Order, Person, Sale, Supplier, SupplierFields } from "./data";
+import { unitFor, type Branch, type Entry, type Fabric, type FabricDetails, type FabricFields, type FabricRequest, type FabricType, type Order, type Person, type Sale, type Supplier, type SupplierFields } from "./data";
 import { photoBlob } from "./photo";
 import { phoneFromLogin, showPhone } from "./phone";
 import { supabase } from "./supabase";
@@ -136,8 +136,11 @@ export const remote = {
     if (f.cost > 0) check(await db().from("fabric_costs").upsert({ fabric_id: row.id, cost: f.cost }));
     if (f.photo) await savePhoto(String(row.id), f.photo);
   },
-  editFabric: async (id: string, qty: number, reorder: number, price: number, cost: number, photo?: string) => {
-    check(await db().from("fabrics").update({ qty, reorder, price }).eq("id", id));
+  editFabric: async (id: string, x: FabricDetails, qty: number, reorder: number, price: number, cost: number, photo?: string) => {
+    check(await db().from("fabrics").update({
+      name: x.name, colour: x.colour, name_ar: x.nameAr, colour_ar: x.colourAr, type: x.type, hex: x.hex, unit: unitFor(x.type), supplier_id: x.supplierId,
+      qty, reorder, price,
+    }).eq("id", id));
     check(await db().from("fabric_costs").upsert({ fabric_id: id, cost }));
     if (photo !== undefined) await savePhoto(id, photo);
   },

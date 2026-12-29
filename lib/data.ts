@@ -87,6 +87,8 @@ export type Entry = {
 
 /** Fabric details an input user may suggest. Reorder level and supplier stay with the admin. */
 export type FabricFields = Pick<Fabric, "name" | "colour" | "nameAr" | "colourAr" | "type" | "hex" | "qty" | "unit">;
+/** Names and details the admin can change on a fabric. The unit follows the type. */
+export type FabricDetails = Pick<Fabric, "name" | "colour" | "nameAr" | "colourAr" | "type" | "hex" | "supplierId">;
 export const REQUEST_FIELDS: (keyof FabricFields)[] = ["name", "colour", "nameAr", "colourAr", "type", "hex", "qty", "unit"];
 
 /** A suggested new fabric, or suggested changes to one, waiting for the admin. */

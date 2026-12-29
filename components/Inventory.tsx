@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BRANCHES, FABRIC_TYPES, checkMoney, fmtMoney, fmtQty, statusOf, type Branch, type Fabric, type FabricType } from "@/lib/data";
+import { BRANCHES, FABRIC_TYPES, checkFields, checkMoney, fmtMoney, fmtQty, statusOf, unitFor, type Branch, type Fabric, type FabricDetails, type FabricType } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { Dialog, Icon, Price, StatusPill } from "./ui";
 import { Barcode, PrintLabels } from "./Barcode";
@@ -285,14 +285,14 @@ function AddFabric({ onClose, notify }: { onClose: () => void; notify: (m: strin
           missing={(found) => (found.length && !found.includes("type") ? "The type wasn't on the label: choose it below." : "")}
         />
         <PhotoField value={f.photo} onChange={(photo) => setF((o) => ({ ...o, photo }))} />
-        <label><span className="label">Fabric</span><input className="fld" value={f.name} onChange={set("name")} placeholder="Velvet" required /></label>
+        <label><span className="label">Fabric name (English)</span><input className="fld" value={f.name} onChange={set("name")} placeholder="Velvet" required /></label>
         <div className="grid2">
-          <label><span className="label">Colour name</span><input className="fld" value={f.colour} onChange={set("colour")} placeholder="Ruby" required /></label>
+          <label><span className="label">Colour (English)</span><input className="fld" value={f.colour} onChange={set("colour")} placeholder="Ruby" required /></label>
           <label><span className="label">Swatch</span><input className="fld" type="color" value={f.hex} onChange={set("hex")} style={{ padding: 4 }} /></label>
         </div>
         <div className="grid2">
-          <label><span className="label">Arabic fabric name (optional)</span><input className="fld" dir="rtl" lang="ar" value={f.nameAr} onChange={set("nameAr")} maxLength={60} /></label>
-          <label><span className="label">Arabic colour name (optional)</span><input className="fld" dir="rtl" lang="ar" value={f.colourAr} onChange={set("colourAr")} maxLength={60} /></label>
+          <label><span className="label">Fabric name (Arabic, optional)</span><input className="fld" dir="rtl" lang="ar" value={f.nameAr} onChange={set("nameAr")} maxLength={60} /></label>
+          <label><span className="label">Colour (Arabic, optional)</span><input className="fld" dir="rtl" lang="ar" value={f.colourAr} onChange={set("colourAr")} maxLength={60} /></label>
         </div>
         <div className="grid2">
           <label><span className="label">Type</span>
@@ -330,7 +330,13 @@ function AddFabric({ onClose, notify }: { onClose: () => void; notify: (m: strin
 }
 
 function EditFabric({ f, onClose, notify, onPrint }: { f: Fabric; onClose: () => void; notify: (m: string) => void; onPrint: () => void }) {
-  const { d } = useStore();
+  const { s, d } = useStore();
+  const [x, setX] = useState<FabricDetails>({
+    name: f.name, colour: f.colour, nameAr: f.nameAr, colourAr: f.colourAr, type: f.type, hex: f.hex, supplierId: f.supplierId,
+  });
+  const set = (k: keyof FabricDetails) => (e: { target: { value: string } }) => setX({ ...x, [k]: e.target.value });
+  const details: FabricDetails = { ...x, name: x.name.trim(), colour: x.colour.trim(), nameAr: x.nameAr.trim(), colourAr: x.colourAr.trim() };
+  const unit = unitFor(x.type);
   const [qty, setQty] = useState(String(f.qty));
   const [reorder, setReorder] = useState(String(f.reorder));
   const [price, setPrice] = useState(f.price ? String(f.price) : "");
@@ -338,20 +344,38 @@ function EditFabric({ f, onClose, notify, onPrint }: { f: Fabric; onClose: () =>
   const [photo, setPhoto] = useState(f.photo);
   const [sure, setSure] = useState(false);
   const priceErr = checkMoney(money(price), true) || checkMoney(money(cost), true);
+  const err = checkFields(details, "add") || priceErr;
   return (
     <Dialog title={`${f.colour} ${f.name.toLowerCase()}`} onClose={onClose}>
       <form
         style={{ display: "grid", gap: 12 }}
         onSubmit={(e) => {
           e.preventDefault();
-          if (priceErr) return;
-          d({ type: "editFabric", id: f.id, qty: Math.max(0, Number(qty)), reorder: Math.max(0, Number(reorder)), price: money(price), cost: money(cost), photo: photo === f.photo ? undefined : photo });
+          if (err) return;
+          d({ type: "editFabric", id: f.id, details, qty: Math.max(0, Number(qty)), reorder: Math.max(0, Number(reorder)), price: money(price), cost: money(cost), photo: photo === f.photo ? undefined : photo });
           notify("Fabric updated");
           onClose();
         }}
       >
         <div className="grid2">
-          <label><span className="label">In stock ({f.unit})</span><input className="fld" type="number" min="0" step="0.5" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} /></label>
+          <label><span className="label">Fabric name (English)</span><input className="fld" dir="ltr" value={x.name} onChange={set("name")} maxLength={60} /></label>
+          <label><span className="label">Fabric name (Arabic)</span><input className="fld" dir="rtl" lang="ar" value={x.nameAr} onChange={set("nameAr")} maxLength={60} /></label>
+        </div>
+        <div className="grid2">
+          <label><span className="label">Colour (English)</span><input className="fld" dir="ltr" value={x.colour} onChange={set("colour")} maxLength={60} /></label>
+          <label><span className="label">Colour (Arabic)</span><input className="fld" dir="rtl" lang="ar" value={x.colourAr} onChange={set("colourAr")} maxLength={60} /></label>
+        </div>
+        <div className="grid2">
+          <label><span className="label">Type</span>
+            <select className="fld" value={x.type} onChange={set("type")}>{FABRIC_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
+          </label>
+          <label><span className="label">Swatch</span><input className="fld" type="color" value={x.hex} onChange={set("hex")} style={{ padding: 4 }} /></label>
+        </div>
+        <label><span className="label">Supplier</span>
+          <select className="fld" value={x.supplierId} onChange={set("supplierId")}>{s.suppliers.map((y) => <option key={y.id} value={y.id}>{y.name}</option>)}</select>
+        </label>
+        <div className="grid2">
+          <label><span className="label">In stock ({unit})</span><input className="fld" type="number" min="0" step="0.5" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} /></label>
           <label><span className="label">Reorder at</span><input className="fld" type="number" min="0" step="1" inputMode="numeric" value={reorder} onChange={(e) => setReorder(e.target.value)} /></label>
         </div>
         <PhotoField value={photo} onChange={setPhoto} />
@@ -362,10 +386,10 @@ function EditFabric({ f, onClose, notify, onPrint }: { f: Fabric; onClose: () =>
           </button>
         </div>
         <PriceFields branch={f.branch} price={price} cost={cost} setPrice={setPrice} setCost={setCost} />
-        {priceErr && <div className="err" role="alert">{priceErr}</div>}
+        {err && <div className="err" role="alert">{err}</div>}
         <div className="row2">
           <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
-          <button className="btn" disabled={!!priceErr}>Save</button>
+          <button className="btn" disabled={!!err}>Save</button>
         </div>
         <button
           type="button"

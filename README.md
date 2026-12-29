@@ -38,7 +38,8 @@ A Next.js app (static export). Switch between **Admin** and **User 1–3** at th
 - Input users can also **suggest a new fabric** or **a change to a fabric** (name, colour, type,
   swatch, stock). Nothing changes until the admin approves it on the Team page; when approving a
   new fabric the admin picks its supplier and reorder level. Rejected suggestions change nothing.
-- The admin approves or rejects entries (approving updates stock), adds and edits fabrics,
+- The admin approves or rejects entries (approving updates stock), adds fabrics and edits everything about them
+  (English and Arabic names, colour, type, supplier, stock, prices, photo; the barcode never changes),
   creates purchase orders and marks them received.
 - With the shared database connected, everyone signs in with their **mobile number and a password**
   and sees the same live data. If someone forgets their password, the admin sets a new one on the
