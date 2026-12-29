@@ -111,6 +111,10 @@ npm run test:db  # checks the database rules on a real Postgres (no Supabase nee
 
 Every push to `main` rebuilds and publishes the website (`.github/workflows/deploy.yml`, GitHub Pages).
 
+A copy can also run on Vercel (`vercel.json`). It needs `NEXT_PUBLIC_SUPABASE_URL` and
+`NEXT_PUBLIC_SUPABASE_ANON_KEY` in Vercel's Environment Variables; without them the build stops
+(`scripts/check-settings.mjs`), so it can never become a demo by mistake. Both copies use the same database.
+
 `scripts/ocr-files.mjs` copies the photo reader (Tesseract) into `public/ocr` before each build.
 `scripts/relative-paths.mjs` runs after the build so the site works from any folder
 (it renames `_next` to `assets`, which the artifact host requires).

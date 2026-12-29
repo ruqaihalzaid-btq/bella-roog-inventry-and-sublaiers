@@ -5,7 +5,7 @@
   "scripts": {
     "predev": "node scripts/ocr-files.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/ocr-files.mjs",
+    "prebuild": "node scripts/check-settings.mjs && node scripts/ocr-files.mjs",
     "build": "next build && node scripts/relative-paths.mjs",
     "start": "npx serve out",
     "test": "node --test tests/*.test.mjs",
