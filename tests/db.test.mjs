@@ -487,3 +487,25 @@ test("forgot password: only the person's own recovery code works, and only once"
   assert.deepEqual((await rows(null, "select user_id from auth.sessions")).map((r) => r.user_id), [ids.u3]);
   assert.equal(await reset("anon", login("96551111111"), code, "third-pass-33"), false);
 });
+
+test("a backup puts back everything that was deleted, and changes nothing else", async () => {
+  const { TABLES } = await import("../lib/backup.ts");
+  const snapshot = async () => Object.fromEntries(await Promise.all(TABLES.map(async (t) =>
+    [t, (await db.query(`select to_jsonb(x) as r from ${t} x order by to_jsonb(x)::text`)).rows.map((x) => x.r)])));
+  await as("admin", "insert into orders (fabric_id, qty) values ($1, 15)", [(await fabric("Ruby")).id]);
+  await as("admin", "insert into fabric_costs (fabric_id, cost) values ($1, 4.125) on conflict (fabric_id) do update set cost = 4.125", [(await fabric("Ruby")).id]);
+  const before = await snapshot();
+  for (const t of ["fabrics", "suppliers", "sales", "entries", "orders", "fabric_costs"]) assert.ok(before[t].length, `${t} has something to lose`);
+  const sql = readFileSync(new URL("../supabase/restore.sql", import.meta.url), "utf8")
+    .replace("PASTE_BACKUP_JSON_HERE$backup$", () => JSON.stringify({ tables: before }) + "$backup$");
+
+  await db.exec("delete from sales; delete from fabrics; delete from suppliers; delete from fabric_types;");
+  await db.exec("select setval('fabric_barcode_seq', 1)");
+  await db.exec(sql);
+  assert.deepEqual(await snapshot(), before, "everything is back, barcodes included");
+  await as("admin", "insert into fabrics (name, colour, type) values ('After', 'Restore', 'Silk')"); // no barcode clash
+  await as("admin", "update suppliers set phone = 'changed later' where id = 's1'");
+  await db.exec(sql);
+  assert.equal((await rows("admin", "select phone from suppliers where id = 's1'"))[0].phone, "changed later");
+  assert.ok(await fabric("Restore"));
+});

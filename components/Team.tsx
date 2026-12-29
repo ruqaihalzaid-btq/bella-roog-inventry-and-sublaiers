@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { BRANCHES, BRANCH_IDS, FIELD_LABELS, PERMISSIONS, fmtQty, fmtWhen, type FabricFields, type FabricRequest } from "@/lib/data";
 import { useStore } from "@/lib/store";
+import Backup from "./Backup";
 import { remote } from "@/lib/remote";
 import { Dialog, Icon, Swatch } from "./ui";
 
@@ -209,6 +210,8 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
           </div>
         </section>
       )}
+
+      {auth.shared && <Backup notify={notify} />}
 
       <section className="people" aria-label="People">
         {s.people.map((p, i) => (

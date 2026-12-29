@@ -246,6 +246,7 @@ export const PERMISSIONS: [string, boolean, boolean][] = [
   ["Manage suppliers, their contacts and orders", true, false],
   ["Invite or remove users", true, false],
   ["Set a new password for someone", true, false],
+  ["Back up everything", true, false],
 ];
 
 export type Status = "ok" | "low" | "out" | "order";

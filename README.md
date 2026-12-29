@@ -31,6 +31,9 @@ A Next.js app (static export). Switch between **Admin** and **User 1–3** at th
 - **Fabric photos:** in Add fabric and Edit, the admin adds, changes or removes a photo of the fabric. It is
   shrunk to 800 px (which also drops hidden details such as location) and kept in private storage; staff see
   the photos of their own branch only. In the export file, `has_photo` says whether a fabric has one.
+- **Backup:** on Team, the admin taps **Back up everything** once a week. It saves one .zip with all tables of
+  both branches (Excel files plus `backup.json`, an exact copy) and the photos. Passwords and recovery codes are
+  never in it. `supabase/restore.sql` puts back missing rows from `backup.json` without changing existing ones.
 - **Photo reader:** in Add supplier, **Read business card** fills in the name, contact person, phone,
   email and place. In Add fabric (and New fabric for input users), **Read fabric label** fills in the
   type, name, colour and metres. It reads printed English and Arabic text; it cannot tell a fabric's type

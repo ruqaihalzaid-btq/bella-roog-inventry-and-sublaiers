@@ -1,4 +1,5 @@
 import { type Branch, type Entry, type Fabric, type FabricDetails, type FabricFields, type FabricRequest, type FabricType, type Order, type Person, type Sale, type Supplier, type SupplierFields, type TypeRow } from "./data";
+import { TABLES, type Table, type Tables } from "./backup";
 import { photoBlob } from "./photo";
 import { phoneFromLogin, showPhone } from "./phone";
 import { supabase } from "./supabase";
@@ -90,6 +91,17 @@ async function savePhoto(id: string, data: string) {
   if (old) await db().storage.from(PHOTOS).remove([old]);
 }
 
+/** The database sends at most 1000 rows at a time, so this asks again until all are here. */
+async function everyRow(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<Row[]> {
+  const PAGE = 1000;
+  const rows: Row[] = [];
+  for (;;) {
+    const part = (check(await page(rows.length, rows.length + PAGE - 1)) ?? []) as Row[];
+    rows.push(...part);
+    if (part.length < PAGE) return rows;
+  }
+}
+
 export async function fetchAll() {
   const c = db();
   // Sales from the last two months: enough for today, this month and last month.
@@ -102,7 +114,7 @@ export async function fetchAll() {
     c.from("orders").select("*").order("at", { ascending: false }).limit(100),
     c.from("profiles").select("*").order("created_at"),
     c.from("fabric_requests").select("*").order("at", { ascending: false }).limit(200),
-    c.from("sales").select("*").gte("at", since.toISOString()).order("at", { ascending: false }).limit(5000),
+    everyRow((from, to) => c.from("sales").select("*").gte("at", since.toISOString()).order("at", { ascending: false }).order("id").range(from, to)),
     c.from("fabric_costs").select("*"), // empty unless you are the admin
     c.from("suppliers").select("*").order("created_at").order("id"), // admin only too
     c.from("fabric_types").select("*").order("created_at").order("position"),
@@ -112,13 +124,25 @@ export async function fetchAll() {
   return {
     types: (check(y) ?? []).map((row: Row): TypeRow => ({ name: String(row.name), nameAr: String(row.name_ar ?? "") })),
     suppliers: (check(u) ?? []).map(toSupplier),
-    sales: (check(x) ?? []).map(toSale),
+    sales: x.map(toSale),
     fabrics: (check(f) ?? []).map((row: Row) => toFabric(row, costs, photos)),
     entries: (check(e) ?? []).map(toEntry),
     orders: (check(o) ?? []).map(toOrder),
     people: (check(p) ?? []).map(toPerson),
     requests: (check(r) ?? []).map(toRequest),
   };
+}
+
+/** Everything in the database, for a backup. */
+export async function allTables(): Promise<Tables> {
+  const KEYS: Partial<Record<Table, string>> = { fabric_costs: "fabric_id", fabric_types: "name" };
+  const all = await Promise.all(TABLES.map(async (t) => [t, await everyRow((from, to) => db().from(t).select("*").order(KEYS[t] ?? "id").range(from, to))] as const));
+  return Object.fromEntries(all) as Tables;
+}
+/** A photo's file, or null if it can't be read. */
+export async function photoFile(path: string): Promise<Uint8Array | null> {
+  const { data } = await db().storage.from(PHOTOS).download(path);
+  return data ? new Uint8Array(await data.arrayBuffer()) : null;
 }
 
 export const remote = {

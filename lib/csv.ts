@@ -17,7 +17,7 @@ function cell(v: string | number): string {
   return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
 }
 // The mark at the start makes Excel show Arabic correctly.
-const toCsv = (rows: (string | number)[][]) => "\ufeff" + rows.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
+export const toCsv = (rows: (string | number)[][]) => "\ufeff" + rows.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
 
 export function fabricsCsv(fabrics: Fabric[], suppliers: Supplier[]): string {
   const names = new Map(suppliers.map((s) => [s.id, s.name]));
@@ -42,16 +42,22 @@ export function suppliersCsv(suppliers: Supplier[]): string {
 
 /** Saves the text as a file named like "bella-roog-fabrics-2026-12-29.csv"; returns the name. */
 export function saveCsv(what: string, text: string): string {
-  const d = new Date();
-  const day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
-  const name = `bella-roog-${what}-${day}.csv`;
-  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+  const name = `bella-roog-${what}-${dayName(new Date())}.csv`;
+  saveFile(name, new Blob([text], { type: "text/csv;charset=utf-8" }));
+  return name;
+}
+
+/** "2026-12-30" on this device's calendar. */
+export const dayName = (d: Date) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+
+/** Saves a file to this device's downloads. */
+export function saveFile(name: string, data: Blob) {
+  const url = URL.createObjectURL(data);
   const a = document.createElement("a");
   a.href = url;
   a.download = name;
   document.body.append(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 30_000);
-  return name;
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
