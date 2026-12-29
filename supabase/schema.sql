@@ -176,8 +176,9 @@ language sql stable security definer set search_path = public as $$
     or (public.is_member() and exists (select 1 from fabrics where id = fabric and branch = public.my_branch()));
 $$;
 
--- New sign-ups get a profile. The very first account becomes the admin;
--- everyone after that waits until the admin gives them access.
+-- New sign-ups get a profile and always wait for access: the website is public, so
+-- signing up never makes anyone the admin. The first admin is set here in Supabase
+-- (see "Set the first admin" in README.md).
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
@@ -187,7 +188,7 @@ begin
     left(coalesce(nullif(trim(new.raw_user_meta_data ->> 'name'), ''), split_part(new.email, '@', 1)), 60),
     new.email,
     left(regexp_replace(coalesce(new.raw_user_meta_data ->> 'phone', ''), '[^0-9]', '', 'g'), 15),
-    case when exists (select 1 from profiles where role = 'admin') then 'pending' else 'admin' end
+    'pending'
   );
   return new;
 end;
@@ -394,6 +395,17 @@ grant execute on function public.review_entry(uuid, boolean) to authenticated;
 grant execute on function public.admin_entry(text, uuid, numeric) to authenticated;
 grant execute on function public.receive_order(uuid) to authenticated;
 grant execute on function public.set_password(uuid, text) to authenticated;
+
+-- Helpers used by the rules above: not callable by visitors.
+revoke execute on function public.fabric_barcode(), public.handle_new_user() from public, anon, authenticated;
+revoke execute on function public.is_admin(), public.is_member(), public.my_branch(), public.can_use_fabric(uuid) from public, anon;
+grant execute on function public.is_admin(), public.is_member(), public.my_branch(), public.can_use_fabric(uuid) to authenticated;
+
+-- Table access: signed-in people only, and the rules above decide which rows. Visitors get nothing.
+revoke all on public.profiles, public.fabrics, public.fabric_costs, public.suppliers, public.entries,
+  public.orders, public.fabric_requests, public.sales from anon;
+grant select, insert, update, delete on public.profiles, public.fabrics, public.fabric_costs, public.suppliers, public.entries,
+  public.orders, public.fabric_requests, public.sales to authenticated;
 
 -- Live updates so every phone sees changes straight away -----------------------------------
 do $$

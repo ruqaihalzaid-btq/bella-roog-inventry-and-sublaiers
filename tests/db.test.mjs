@@ -57,15 +57,19 @@ before(async () => {
   await db.exec(readFileSync(new URL("../supabase/schema.sql", import.meta.url), "utf8"));
   // Running it twice must be safe.
   await db.exec(readFileSync(new URL("../supabase/schema.sql", import.meta.url), "utf8"));
-  // Sign-ups: the first becomes admin, the rest wait.
+  // Everyone who signs up waits, the owner included.
   // Sign-ups use a mobile number; the app turns it into a login ID.
   const people = [["admin", "Owner", "96550000000"], ["u1", "User 1", "96551111111"], ["u2", "User 2", "96552222222"], ["u3", "User 3", "96553333333"], ["stranger", "Someone", "96559999999"]];
   for (const [k, name, phone] of people) {
     await db.query("insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)", [ids[k], `${phone}@ruqaihalzaid-btq.github.io`, { name, phone }]);
   }
+  const waiting = await db.query("select count(*)::int as n from profiles where role <> 'pending'");
+  assert.equal(waiting.rows[0].n, 0, "signing up never makes anyone the admin, not even the first person");
+  // The owner is made admin in Supabase, as README.md describes.
+  await db.query("update profiles set role = 'admin' where phone = '96550000000'");
 });
 
-test("first sign-up is admin, later sign-ups wait for access", async () => {
+test("only the chosen account is admin; other sign-ups wait for access", async () => {
   const p = await rows(null, "select id, role, name from profiles order by created_at, name");
   const role = Object.fromEntries(p.map((r) => [r.id, r.role]));
   assert.equal(role[ids.admin], "admin");
@@ -94,8 +98,8 @@ test("only the admin can give access; users cannot promote themselves", async ()
 
 test("people waiting for access and visitors see nothing", async () => {
   assert.equal((await rows("stranger", "select * from fabrics")).length, 0);
-  assert.equal((await rows("anon", "select * from fabrics")).length, 0);
-  assert.equal((await rows("anon", "select * from profiles")).length, 0);
+  await fails("anon", "select * from fabrics", [], /permission denied/);
+  await fails("anon", "select * from profiles", [], /permission denied/);
   await fails("stranger", "insert into fabric_requests (kind, data) values ('add', '{\"name\":\"X\",\"colour\":\"Y\"}')", [], /row-level security/);
   const pearl = await fabric("Pearl");
   await fails("stranger", "insert into entries (kind, fabric_id, qty) values ('used', $1, 1)", [pearl.id], /row-level security/);
@@ -362,7 +366,8 @@ test("only the admin sees and changes suppliers and their contacts", async () =>
   await as("admin", "update suppliers set phone = '+965 5000 9999' where id = $1", [x.id]);
   assert.equal((await rows("admin", "select phone from suppliers where id = $1", [x.id]))[0].phone, "+965 5000 9999");
 
-  for (const who of ["u1", "u3", "stranger", "anon"]) assert.equal((await rows(who, "select * from suppliers")).length, 0, `${who} sees none`);
+  for (const who of ["u1", "u3", "stranger"]) assert.equal((await rows(who, "select * from suppliers")).length, 0, `${who} sees none`);
+  await fails("anon", "select * from suppliers", [], /permission denied/);
   await fails("u1", "insert into suppliers (name) values ('Mine')", [], /row-level security/);
   await as("u1", "update suppliers set phone = '1' where id = $1", [x.id]);
   assert.equal((await rows("admin", "select phone from suppliers where id = $1", [x.id]))[0].phone, "+965 5000 9999");
@@ -371,4 +376,9 @@ test("only the admin sees and changes suppliers and their contacts", async () =>
   await fails("admin", "delete from suppliers where id = 's1'", [], /foreign key/);
   await as("admin", "delete from suppliers where id = $1", [x.id]);
   assert.equal((await rows("admin", "select * from suppliers where id = $1", [x.id])).length, 0);
+});
+
+test("someone waiting for access can't make themselves admin", async () => {
+  await as("stranger", "update profiles set role = 'admin' where id = $1", [ids.stranger]);
+  assert.equal((await rows(null, "select role from profiles where id = $1", [ids.stranger]))[0].role, "pending");
 });

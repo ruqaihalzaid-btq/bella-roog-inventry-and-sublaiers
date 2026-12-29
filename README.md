@@ -42,7 +42,7 @@ A Next.js app (static export). Switch between **Admin** and **User 1–3** at th
 ## Shared database and sign-in (Supabase)
 
 Without these settings the website runs as a demo (data stays in each browser).
-To connect it:
+To connect it (the database project is `bella-roog-fabric-stock`; steps 1 and 2 are already done there):
 
 1. Create a free project at https://supabase.com.
 2. In the project: **SQL Editor > New query**, paste all of `supabase/schema.sql`, press **Run**.
@@ -58,8 +58,16 @@ To connect it:
    ~/.local/bin/gh workflow run "Deploy website" --repo ruqaihalzaid-btq/bella-roog-inventry-and-sublaiers
    ```
    If you already ran `schema.sql` before, run it again after updating: it is safe to rerun.
-6. Open the website and **create the first account with your mobile number: it becomes the admin**.
-   Everyone after that waits until the admin taps **Give input access** on the Team page.
+6. **Set the first admin.** Open the website and create your account with your mobile number.
+   It waits for access, like everyone's. Then in Supabase open **SQL Editor > New query**, paste this
+   with your number (country code, digits only), and press **Run**:
+
+   ```sql
+   update public.profiles set role = 'admin' where phone = '96551234567';
+   ```
+
+   Signing up never makes anyone the admin, because the website is public.
+   After that the admin gives others access on the Team page (**Give input access**).
 
 **If the admin forgets their own password:** in Supabase open **SQL Editor > New query**, paste this
 with your new password and your number (country code, digits only), and press **Run**:
