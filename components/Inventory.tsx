@@ -3,9 +3,11 @@
 import { useMemo, useRef, useState } from "react";
 import { BRANCHES, FABRIC_TYPES, checkMoney, fmtMoney, fmtQty, statusOf, type Branch, type Fabric, type FabricType } from "@/lib/data";
 import { useStore } from "@/lib/store";
-import { Dialog, Icon, Price, StatusPill, Swatch } from "./ui";
+import { Dialog, Icon, Price, StatusPill } from "./ui";
 import { Barcode, PrintLabels } from "./Barcode";
 import { cleanCode } from "@/lib/barcode";
+import { fabricsCsv, saveCsv } from "@/lib/csv";
+import { FabricPicButton, PhotoField } from "./FabricPhoto";
 import { PhotoReader } from "./PhotoReader";
 import { fillForm, labelForm, readLabel } from "@/lib/photoText";
 
@@ -30,7 +32,7 @@ function PriceFields({ branch, price, cost, setPrice, setCost }: {
 const money = (v: string) => (v.trim() === "" ? 0 : Number(v));
 
 export default function Inventory({ notify }: { notify: (m: string) => void }) {
-  const { s, branch } = useStore();
+  const { s, all, branch } = useStore();
   const [types, setTypes] = useState<FabricType[]>([]);
   const [q, setQ] = useState("");
   const [dlg, setDlg] = useState<"add" | "record" | Fabric | null>(null);
@@ -65,6 +67,14 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
         <div className="acts">
           <button className="btn ghost" onClick={() => setPrinting(rows)} disabled={!rows.length}>
             <Icon name="print" size={18} /> Print labels{rows.length !== s.fabrics.length ? ` (${rows.length})` : ""}
+          </button>
+          <button
+            className="btn ghost"
+            disabled={!all.fabrics.length}
+            title="All fabrics in both branches, for Excel or Google Sheets"
+            onClick={() => notify(`Saved ${all.fabrics.length} fabrics from both branches: ${saveCsv("fabrics", fabricsCsv(all.fabrics, all.suppliers))}`)}
+          >
+            <Icon name="export" size={18} /> Export file
           </button>
           <button className="btn ghost" onClick={() => setDlg("record")}>
             <Icon name="pen" size={18} /> Record entry
@@ -158,7 +168,7 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
                 <tr key={f.id}>
                   <td className="f">
                     <div className="fname">
-                      <Swatch hex={f.hex} />
+                      <FabricPicButton f={f} />
                       <div>
                         <b>
                           {f.name} · {f.colour}
@@ -223,7 +233,7 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
 function AddFabric({ onClose, notify }: { onClose: () => void; notify: (m: string) => void }) {
   const { s, d, branch } = useStore();
   const lastPhoto = useRef<ReturnType<typeof labelForm>>({});
-  const blank = { name: "", colour: "", type: "Velvet" as FabricType, hex: "#c9a7a0", qty: "0", reorder: "10", supplierId: s.suppliers[0]?.id ?? "", nameAr: "", colourAr: "", price: "", cost: "" };
+  const blank = { name: "", colour: "", type: "Velvet" as FabricType, hex: "#c9a7a0", qty: "0", reorder: "10", supplierId: s.suppliers[0]?.id ?? "", nameAr: "", colourAr: "", price: "", cost: "", photo: "" };
   const [f, setF] = useState(blank);
   const priceErr = checkMoney(money(f.price), true) || checkMoney(money(f.cost), true);
   const ok = f.name.trim() && f.colour.trim() && f.supplierId && Number(f.qty) >= 0 && Number(f.reorder) >= 0 && !priceErr;
@@ -240,7 +250,7 @@ function AddFabric({ onClose, notify }: { onClose: () => void; notify: (m: strin
             fabric: {
               name: f.name.trim(), colour: f.colour.trim(), nameAr: f.nameAr.trim(), colourAr: f.colourAr.trim(), type: f.type, hex: f.hex,
               qty: Number(f.qty), reorder: Number(f.reorder), unit: f.type === "Thread" ? "spools" : "m", supplierId: f.supplierId,
-              branch, price: money(f.price), cost: money(f.cost),
+              branch, price: money(f.price), cost: money(f.cost), photo: f.photo,
             },
           });
           notify(`${f.colour} ${f.name} added`);
@@ -260,6 +270,7 @@ function AddFabric({ onClose, notify }: { onClose: () => void; notify: (m: strin
           }}
           missing={(found) => (found.length && !found.includes("type") ? "The type wasn't on the label: choose it below." : "")}
         />
+        <PhotoField value={f.photo} onChange={(photo) => setF((o) => ({ ...o, photo }))} />
         <label><span className="label">Fabric</span><input className="fld" value={f.name} onChange={set("name")} placeholder="Velvet" required /></label>
         <div className="grid2">
           <label><span className="label">Colour name</span><input className="fld" value={f.colour} onChange={set("colour")} placeholder="Ruby" required /></label>
@@ -298,6 +309,7 @@ function EditFabric({ f, onClose, notify, onPrint }: { f: Fabric; onClose: () =>
   const [reorder, setReorder] = useState(String(f.reorder));
   const [price, setPrice] = useState(f.price ? String(f.price) : "");
   const [cost, setCost] = useState(f.cost ? String(f.cost) : "");
+  const [photo, setPhoto] = useState(f.photo);
   const [sure, setSure] = useState(false);
   const priceErr = checkMoney(money(price), true) || checkMoney(money(cost), true);
   return (
@@ -307,7 +319,7 @@ function EditFabric({ f, onClose, notify, onPrint }: { f: Fabric; onClose: () =>
         onSubmit={(e) => {
           e.preventDefault();
           if (priceErr) return;
-          d({ type: "editFabric", id: f.id, qty: Math.max(0, Number(qty)), reorder: Math.max(0, Number(reorder)), price: money(price), cost: money(cost) });
+          d({ type: "editFabric", id: f.id, qty: Math.max(0, Number(qty)), reorder: Math.max(0, Number(reorder)), price: money(price), cost: money(cost), photo: photo === f.photo ? undefined : photo });
           notify("Fabric updated");
           onClose();
         }}
@@ -316,6 +328,7 @@ function EditFabric({ f, onClose, notify, onPrint }: { f: Fabric; onClose: () =>
           <label><span className="label">In stock ({f.unit})</span><input className="fld" type="number" min="0" step="0.5" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} /></label>
           <label><span className="label">Reorder at</span><input className="fld" type="number" min="0" step="1" inputMode="numeric" value={reorder} onChange={(e) => setReorder(e.target.value)} /></label>
         </div>
+        <PhotoField value={photo} onChange={setPhoto} />
         <div className="barcode-box">
           <Barcode code={f.barcode} height={70} />
           <button type="button" className="btn ghost sm" onClick={onPrint}>

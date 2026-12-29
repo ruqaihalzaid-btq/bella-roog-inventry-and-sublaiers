@@ -1,4 +1,5 @@
 import type { Branch, Entry, Fabric, FabricFields, FabricRequest, FabricType, Order, Person, Sale, Supplier, SupplierFields } from "./data";
+import { photoBlob } from "./photo";
 import { phoneFromLogin, showPhone } from "./phone";
 import { supabase } from "./supabase";
 
@@ -7,7 +8,8 @@ const num = (v: unknown) => Number(v ?? 0);
 const time = (v: unknown) => new Date(String(v)).getTime();
 
 const branchOf = (v: unknown): Branch => (v === "bh" ? "bh" : "kw");
-const toFabric = (r: Row, costs: Map<string, number>): Fabric => ({
+const toFabric = (r: Row, costs: Map<string, number>, photos: Map<string, string>): Fabric => ({
+  photo: photos.get(String(r.photo ?? "")) ?? "",
   id: String(r.id), branch: branchOf(r.branch), barcode: String(r.barcode ?? ""), price: num(r.price), cost: costs.get(String(r.id)) ?? 0, name: String(r.name), colour: String(r.colour), nameAr: String(r.name_ar ?? ""), colourAr: String(r.colour_ar ?? ""),
   type: r.type as FabricType, hex: String(r.hex), qty: num(r.qty), reorder: num(r.reorder), unit: r.unit === "spools" ? "spools" : "m",
   supplierId: String(r.supplier_id),
@@ -60,6 +62,34 @@ function check<T>(res: { data: T; error: { message: string } | null }): T {
   return res.data;
 }
 
+// Photos are private: signed-in people get links that work for a day. Links are reused so photos don't reload.
+const PHOTOS = "fabric-photos";
+const DAY = 86_400;
+const links = new Map<string, { url: string; until: number }>();
+async function photoLinks(paths: string[]): Promise<Map<string, string>> {
+  const now = Date.now();
+  const need = paths.filter((p) => (links.get(p)?.until ?? 0) < now);
+  if (need.length) {
+    // A photo that can't load must not stop the fabrics from loading.
+    const { data } = await db().storage.from(PHOTOS).createSignedUrls(need, DAY).catch(() => ({ data: null }));
+    for (const x of data ?? []) if (x.path && x.signedUrl) links.set(x.path, { url: x.signedUrl, until: now + (DAY - 3600) * 1000 });
+  }
+  return new Map(paths.flatMap((p) => { const l = links.get(p); return l ? [[p, l.url] as const] : []; }));
+}
+const photoPath = async (id: string) => String((check(await db().from("fabrics").select("photo").eq("id", id).single()) as Row).photo ?? "");
+/** Saves a fabric's new photo ("" removes it), then deletes the old file. */
+async function savePhoto(id: string, data: string) {
+  const old = await photoPath(id);
+  let path = "";
+  if (data) {
+    path = `${id}/${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}.jpg`;
+    const { error } = await db().storage.from(PHOTOS).upload(path, photoBlob(data), { contentType: "image/jpeg", cacheControl: "31536000" });
+    if (error) throw new Error(`The fabric was saved, but its photo was not: ${error.message}`);
+  }
+  check(await db().from("fabrics").update({ photo: path }).eq("id", id));
+  if (old) await db().storage.from(PHOTOS).remove([old]);
+}
+
 export async function fetchAll() {
   const c = db();
   // Sales from the last two months: enough for today, this month and last month.
@@ -77,10 +107,11 @@ export async function fetchAll() {
     c.from("suppliers").select("*").order("created_at").order("id"), // admin only too
   ]);
   const costs = new Map((check(k) ?? []).map((row: Row) => [String(row.fabric_id), num(row.cost)]));
+  const photos = await photoLinks((check(f) ?? []).map((row: Row) => String(row.photo ?? "")).filter(Boolean));
   return {
     suppliers: (check(u) ?? []).map(toSupplier),
     sales: (check(x) ?? []).map(toSale),
-    fabrics: (check(f) ?? []).map((row: Row) => toFabric(row, costs)),
+    fabrics: (check(f) ?? []).map((row: Row) => toFabric(row, costs, photos)),
     entries: (check(e) ?? []).map(toEntry),
     orders: (check(o) ?? []).map(toOrder),
     people: (check(p) ?? []).map(toPerson),
@@ -103,15 +134,21 @@ export const remote = {
       }).select("id").single(),
     ) as Row;
     if (f.cost > 0) check(await db().from("fabric_costs").upsert({ fabric_id: row.id, cost: f.cost }));
+    if (f.photo) await savePhoto(String(row.id), f.photo);
   },
-  editFabric: async (id: string, qty: number, reorder: number, price: number, cost: number) => {
+  editFabric: async (id: string, qty: number, reorder: number, price: number, cost: number, photo?: string) => {
     check(await db().from("fabrics").update({ qty, reorder, price }).eq("id", id));
     check(await db().from("fabric_costs").upsert({ fabric_id: id, cost }));
+    if (photo !== undefined) await savePhoto(id, photo);
   },
   addSale: async (branch: Branch, amount: number, note: string) => check(await db().from("sales").insert({ branch, amount, note })),
   deleteSale: async (id: string) => check(await db().from("sales").delete().eq("id", id)),
   setPersonBranch: async (id: string, branch: Branch) => check(await db().from("profiles").update({ branch }).eq("id", id)),
-  deleteFabric: async (id: string) => check(await db().from("fabrics").delete().eq("id", id)),
+  deleteFabric: async (id: string) => {
+    const old = await photoPath(id);
+    check(await db().from("fabrics").delete().eq("id", id));
+    if (old) await db().storage.from(PHOTOS).remove([old]);
+  },
   createOrder: async (fabricId: string, qty: number) => check(await db().from("orders").insert({ fabric_id: fabricId, qty })),
   receiveOrder: async (id: string) => check(await db().rpc("receive_order", { order_id: id })),
   requestFabric: async (kind: "add" | "edit", fabricId: string | null, data: Partial<FabricFields>) =>

@@ -36,6 +36,10 @@ alter table public.fabrics add column if not exists branch text not null default
 -- Sale price per metre (or spool), in the branch's currency. Staff in that branch can see it.
 alter table public.fabrics add column if not exists price numeric(12, 3) not null default 0 check (price >= 0);
 
+-- The fabric's photo: a file in the private "fabric-photos" storage, or '' for none.
+alter table public.fabrics add column if not exists photo text not null default ''
+  check (photo = '' or photo ~ '^[0-9a-f-]{36}/[0-9a-z]{6,40}[.]jpg$');
+
 -- Barcode (EAN-13) for every fabric, issued by the database and never changed.
 -- 2 = in-store number, then branch (1 Kuwait, 2 Bahrain), a 10-digit running number and a check digit.
 alter table public.fabrics add column if not exists barcode text;
@@ -269,6 +273,21 @@ create policy "admin sees orders" on public.orders
 drop policy if exists "admin adds orders" on public.orders;
 create policy "admin adds orders" on public.orders
   for insert with check (public.is_admin() and status = 'open');
+
+-- Fabric photos: only the admin saves them; staff see the photos of their own branch's fabrics
+-- (the check on public.fabrics follows the "members see fabrics" rule above).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('fabric-photos', 'fabric-photos', false, 1048576, array['image/jpeg'])
+on conflict (id) do update set public = false, file_size_limit = 1048576, allowed_mime_types = array['image/jpeg'];
+drop policy if exists "fabric photos: admin" on storage.objects;
+create policy "fabric photos: admin" on storage.objects
+  for all to authenticated using (bucket_id = 'fabric-photos' and public.is_admin())
+  with check (bucket_id = 'fabric-photos' and public.is_admin());
+drop policy if exists "fabric photos: staff see their branch" on storage.objects;
+create policy "fabric photos: staff see their branch" on storage.objects
+  for select to authenticated using (
+    bucket_id = 'fabric-photos' and exists (select 1 from public.fabrics f where f.photo = storage.objects.name)
+  );
 
 -- Actions that change stock (run as one step, admin only) ------------------------------
 create or replace function public.review_entry(entry_id uuid, ok boolean) returns void

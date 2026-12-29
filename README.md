@@ -23,6 +23,12 @@ A Next.js app (static export). Switch between **Admin** and **User 1–3** at th
   the search box, or on staff phones use the scan field (and the camera button where the phone supports it).
 - **Suppliers:** the admin adds and edits suppliers with a contact person, phone and email (tap to call
   or write). Only the admin can see them. A supplier that still has fabrics can't be removed.
+- **Export file:** the admin saves all fabrics (both branches, with stock, prices, barcode and supplier)
+  from Inventory, and all suppliers from Suppliers, as CSV files for Excel or Google Sheets. Each row has
+  an `id` that never changes and `supplier_id` links the two files, so another app can import them.
+- **Fabric photos:** in Add fabric and Edit, the admin adds, changes or removes a photo of the fabric. It is
+  shrunk to 800 px (which also drops hidden details such as location) and kept in private storage; staff see
+  the photos of their own branch only. In the export file, `has_photo` says whether a fabric has one.
 - **Photo reader:** in Add supplier, **Read business card** fills in the name, contact person, phone,
   email and place. In Add fabric (and New fabric for input users), **Read fabric label** fills in the
   type, name, colour and metres. It reads printed English and Arabic text; it cannot tell a fabric's type

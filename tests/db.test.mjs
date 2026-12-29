@@ -49,6 +49,12 @@ before(async () => {
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant usage on schema auth to anon, authenticated;
     grant execute on function auth.uid() to anon, authenticated;
+    create schema storage;
+    create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+    create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets, name text);
+    alter table storage.objects enable row level security;
+    grant usage on schema storage to anon, authenticated;
+    grant all on storage.objects to anon, authenticated;
     create publication supabase_realtime;
     grant usage on schema public to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;
@@ -392,4 +398,24 @@ test("the database accepts every fabric type the app offers, and no others", asy
     if (type === "Plastic") await fails("admin", "select review_request($1, true)", [r.id], /Unknown fabric type/);
     else await as("admin", "select review_request($1, true)", [r.id]);
   }
+});
+
+test("only the admin saves fabric photos; staff see their own branch's only", async () => {
+  const kw = await fabric("Ruby");
+  const bh = await fabric("Bahrain Pearl");
+  const path = (f) => `${f.id}/abc123abc123.jpg`;
+  for (const f of [kw, bh]) {
+    await as("admin", "insert into storage.objects (bucket_id, name) values ('fabric-photos', $1)", [path(f)]);
+    await as("admin", "update fabrics set photo = $1 where id = $2", [path(f), f.id]);
+  }
+  await as("admin", "insert into storage.objects (bucket_id, name) values ('fabric-photos', 'unused/file.jpg')");
+  const sees = async (who) => (await rows(who, "select name from storage.objects")).map((r) => r.name);
+  assert.equal((await sees("admin")).length, 3);
+  assert.deepEqual(await sees("u1"), [path(kw)]);
+  for (const who of ["stranger", "anon"]) assert.deepEqual(await sees(who), [], who);
+  await fails("u1", "insert into storage.objects (bucket_id, name) values ('fabric-photos', 'x/y.jpg')", [], /row-level security/);
+  await as("u1", "delete from storage.objects");
+  assert.equal((await sees("admin")).length, 3, "staff can't delete photos");
+  await fails("admin", "update fabrics set photo = 'https://elsewhere.example/x.jpg' where id = $1", [kw.id], /check constraint/);
+  assert.equal((await rows(null, "select public from storage.buckets"))[0].public, false);
 });

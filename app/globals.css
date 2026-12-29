@@ -96,6 +96,11 @@ table.inv { width: 100%; border-collapse: collapse; }
 .fname b { display: block; font-weight: 600; }
 .fname small { font-family: var(--ar); color: var(--muted); font-size: 13px; }
 .sw { flex: none; width: 34px; height: 34px; border-radius: 50%; box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--line); }
+.fpic { flex: none; width: 48px; height: 48px; border-radius: 12px; object-fit: cover; border: 1px solid var(--line); display: block; }
+.fpic-btn { padding: 0; border: 0; background: none; border-radius: 12px; cursor: zoom-in; }
+.fpic-big { width: 100%; max-height: 60vh; object-fit: contain; border-radius: 14px; background: var(--bg); }
+.photo-row .fpic-form { width: 96px; height: 96px; border-radius: 14px; }
+.photo-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .sw.s { width: 26px; height: 26px; }
 .bar { width: 120px; height: 6px; border-radius: 3px; background: var(--bg); overflow: hidden; margin-top: 6px; margin-left: auto; }
 .bar i { display: block; height: 100%; background: var(--ink); }

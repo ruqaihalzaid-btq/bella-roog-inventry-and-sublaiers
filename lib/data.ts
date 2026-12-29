@@ -44,6 +44,8 @@ export type Fabric = {
   cost: number;
   /** EAN-13 barcode, issued once and never changed. */
   barcode: string;
+  /** Address of the fabric's photo, or "" when there is none. */
+  photo: string;
 };
 
 export type Sale = { id: string; branch: Branch; amount: number; note: string; by: string; at: number };
@@ -144,17 +146,17 @@ export const SUPPLIERS: Supplier[] = [
 
 // Sample prices are placeholders: replace them with real ones.
 export const FABRICS: Fabric[] = [
-  { id: "f1", branch: "kw", name: "Velvet", colour: "Pearl", nameAr: "مخمل", colourAr: "لؤلؤي", type: "Velvet", hex: "#f4ece0", qty: 42, reorder: 20, unit: "m", supplierId: "s1", price: 9.5, cost: 4.75, barcode: makeBarcode("kw", 1) },
-  { id: "f2", branch: "kw", name: "Velvet", colour: "Ruby", nameAr: "مخمل", colourAr: "ياقوتي", type: "Velvet", hex: "#9a3346", qty: 8, reorder: 20, unit: "m", supplierId: "s1", price: 9.5, cost: 4.75, barcode: makeBarcode("kw", 2) },
-  { id: "f3", branch: "kw", name: "Silk crepe", colour: "Emerald", nameAr: "كريب حرير", colourAr: "زمردي", type: "Silk", hex: "#2c6b5c", qty: 31, reorder: 15, unit: "m", supplierId: "s2", price: 14, cost: 7.25, barcode: makeBarcode("kw", 3) },
-  { id: "f4", branch: "kw", name: "Chiffon", colour: "Midnight", nameAr: "شيفون", colourAr: "كحلي", type: "Chiffon", hex: "#2a3466", qty: 0, reorder: 15, unit: "m", supplierId: "s2", price: 6, cost: 2.5, barcode: makeBarcode("kw", 4) },
-  { id: "f5", branch: "kw", name: "Linen blend", colour: "Rose sand", nameAr: "كتان", colourAr: "وردي رملي", type: "Linen", hex: "#c9a7a0", qty: 18, reorder: 15, unit: "m", supplierId: "s3", price: 7.5, cost: 3.5, barcode: makeBarcode("kw", 5) },
-  { id: "f6", branch: "kw", name: "Satin lining", colour: "Cream", nameAr: "بطانة ساتان", colourAr: "كريمي", type: "Lining", hex: "#f1e6d4", qty: 60, reorder: 25, unit: "m", supplierId: "s3", price: 3, cost: 1.25, barcode: makeBarcode("kw", 6) },
-  { id: "f7", branch: "kw", name: "Tatreez thread", colour: "Gold", nameAr: "خيط تطريز", colourAr: "ذهبي", type: "Thread", hex: "#d8b878", qty: 12, reorder: 10, unit: "spools", supplierId: "s4", price: 2.5, cost: 1, barcode: makeBarcode("kw", 7) },
-  { id: "f8", branch: "bh", name: "Velvet", colour: "Pearl", nameAr: "مخمل", colourAr: "لؤلؤي", type: "Velvet", hex: "#f4ece0", qty: 24, reorder: 15, unit: "m", supplierId: "s1", price: 11.5, cost: 5.75, barcode: makeBarcode("bh", 1) },
-  { id: "f9", branch: "bh", name: "Silk crepe", colour: "Emerald", nameAr: "كريب حرير", colourAr: "زمردي", type: "Silk", hex: "#2c6b5c", qty: 9, reorder: 12, unit: "m", supplierId: "s2", price: 17, cost: 8.75, barcode: makeBarcode("bh", 2) },
-  { id: "f10", branch: "bh", name: "Satin lining", colour: "Cream", nameAr: "بطانة ساتان", colourAr: "كريمي", type: "Lining", hex: "#f1e6d4", qty: 35, reorder: 20, unit: "m", supplierId: "s3", price: 3.75, cost: 1.5, barcode: makeBarcode("bh", 3) },
-  { id: "f11", branch: "bh", name: "Tatreez thread", colour: "Gold", nameAr: "خيط تطريز", colourAr: "ذهبي", type: "Thread", hex: "#d8b878", qty: 6, reorder: 8, unit: "spools", supplierId: "s4", price: 3, cost: 1.25, barcode: makeBarcode("bh", 4) },
+  { id: "f1", branch: "kw", name: "Velvet", colour: "Pearl", nameAr: "مخمل", colourAr: "لؤلؤي", type: "Velvet", hex: "#f4ece0", qty: 42, reorder: 20, unit: "m", supplierId: "s1", price: 9.5, cost: 4.75, barcode: makeBarcode("kw", 1), photo: "" },
+  { id: "f2", branch: "kw", name: "Velvet", colour: "Ruby", nameAr: "مخمل", colourAr: "ياقوتي", type: "Velvet", hex: "#9a3346", qty: 8, reorder: 20, unit: "m", supplierId: "s1", price: 9.5, cost: 4.75, barcode: makeBarcode("kw", 2), photo: "" },
+  { id: "f3", branch: "kw", name: "Silk crepe", colour: "Emerald", nameAr: "كريب حرير", colourAr: "زمردي", type: "Silk", hex: "#2c6b5c", qty: 31, reorder: 15, unit: "m", supplierId: "s2", price: 14, cost: 7.25, barcode: makeBarcode("kw", 3), photo: "" },
+  { id: "f4", branch: "kw", name: "Chiffon", colour: "Midnight", nameAr: "شيفون", colourAr: "كحلي", type: "Chiffon", hex: "#2a3466", qty: 0, reorder: 15, unit: "m", supplierId: "s2", price: 6, cost: 2.5, barcode: makeBarcode("kw", 4), photo: "" },
+  { id: "f5", branch: "kw", name: "Linen blend", colour: "Rose sand", nameAr: "كتان", colourAr: "وردي رملي", type: "Linen", hex: "#c9a7a0", qty: 18, reorder: 15, unit: "m", supplierId: "s3", price: 7.5, cost: 3.5, barcode: makeBarcode("kw", 5), photo: "" },
+  { id: "f6", branch: "kw", name: "Satin lining", colour: "Cream", nameAr: "بطانة ساتان", colourAr: "كريمي", type: "Lining", hex: "#f1e6d4", qty: 60, reorder: 25, unit: "m", supplierId: "s3", price: 3, cost: 1.25, barcode: makeBarcode("kw", 6), photo: "" },
+  { id: "f7", branch: "kw", name: "Tatreez thread", colour: "Gold", nameAr: "خيط تطريز", colourAr: "ذهبي", type: "Thread", hex: "#d8b878", qty: 12, reorder: 10, unit: "spools", supplierId: "s4", price: 2.5, cost: 1, barcode: makeBarcode("kw", 7), photo: "" },
+  { id: "f8", branch: "bh", name: "Velvet", colour: "Pearl", nameAr: "مخمل", colourAr: "لؤلؤي", type: "Velvet", hex: "#f4ece0", qty: 24, reorder: 15, unit: "m", supplierId: "s1", price: 11.5, cost: 5.75, barcode: makeBarcode("bh", 1), photo: "" },
+  { id: "f9", branch: "bh", name: "Silk crepe", colour: "Emerald", nameAr: "كريب حرير", colourAr: "زمردي", type: "Silk", hex: "#2c6b5c", qty: 9, reorder: 12, unit: "m", supplierId: "s2", price: 17, cost: 8.75, barcode: makeBarcode("bh", 2), photo: "" },
+  { id: "f10", branch: "bh", name: "Satin lining", colour: "Cream", nameAr: "بطانة ساتان", colourAr: "كريمي", type: "Lining", hex: "#f1e6d4", qty: 35, reorder: 20, unit: "m", supplierId: "s3", price: 3.75, cost: 1.5, barcode: makeBarcode("bh", 3), photo: "" },
+  { id: "f11", branch: "bh", name: "Tatreez thread", colour: "Gold", nameAr: "خيط تطريز", colourAr: "ذهبي", type: "Thread", hex: "#d8b878", qty: 6, reorder: 8, unit: "spools", supplierId: "s4", price: 3, cost: 1.25, barcode: makeBarcode("bh", 4), photo: "" },
 ];
 
 export const PEOPLE: Person[] = [
@@ -203,7 +205,8 @@ export const PERMISSIONS: [string, boolean, boolean][] = [
   ["Record fabric received (admin approves)", true, true],
   ["Suggest a new fabric (admin approves)", true, true],
   ["Suggest changes to a fabric (admin approves)", true, true],
-  ["See fabric names and swatches", true, true],
+  ["See fabric names, swatches and photos", true, true],
+  ["Add or change fabric photos", true, false],
   ["See stock left (own branch only)", true, true],
   ["Add, edit or delete fabrics directly", true, false],
   ["Set reorder levels and suppliers", true, false],

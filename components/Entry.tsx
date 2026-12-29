@@ -8,6 +8,7 @@ import {
 import { useStore } from "@/lib/store";
 import { Icon, Price, Swatch } from "./ui";
 import { ScanField } from "./Barcode";
+import { FabricPic } from "./FabricPhoto";
 import { PhotoReader } from "./PhotoReader";
 import { fillForm, labelForm, readLabel } from "@/lib/photoText";
 
@@ -235,7 +236,7 @@ function FabricPicks({ t, unit, label, value, onPick }: {
         const l = label(x);
         return (
           <button type="button" key={x.id} className="pick" aria-pressed={value === x.id} onClick={() => onPick(x.id)}>
-            <Swatch hex={x.hex} />
+            <FabricPic f={x} />
             <span className="nm">
               <b>{l.a}</b>
               <span>{l.b}</span>
@@ -365,7 +366,7 @@ function EditFabric({ me, t, lang, unit, label, notify, onDone }: {
   return (
     <div style={{ display: "grid", gap: 14 }}>
       <div className="pick" style={{ cursor: "default" }}>
-        <Swatch hex={f.hex} />
+        <FabricPic f={f} />
         <span className="nm">
           <b>{label(f).a}</b>
           <span>{label(f).b}</span>

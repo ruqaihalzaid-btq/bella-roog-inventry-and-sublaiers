@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { checkSupplier, fmtQty, statusOf, type Supplier, type SupplierFields } from "@/lib/data";
+import { saveCsv, suppliersCsv } from "@/lib/csv";
 import { fillForm, readCard } from "@/lib/photoText";
 import { useStore } from "@/lib/store";
 import { PhotoReader } from "./PhotoReader";
@@ -35,6 +36,14 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
           <div className="ar">الموردون</div>
         </div>
         <div className="acts">
+          <button
+            className="btn ghost"
+            disabled={!s.suppliers.length}
+            title="All suppliers and their contacts, for Excel or Google Sheets"
+            onClick={() => notify(`Saved ${s.suppliers.length} suppliers: ${saveCsv("suppliers", suppliersCsv(s.suppliers))}`)}
+          >
+            <Icon name="export" size={18} /> Export file
+          </button>
           <button className="btn" onClick={() => setDlg("add")}>
             <Icon name="plus" size={18} /> Add supplier
           </button>
