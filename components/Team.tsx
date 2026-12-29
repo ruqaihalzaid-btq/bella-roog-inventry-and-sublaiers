@@ -62,8 +62,8 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
     const f = r.fabricId ? s.fabrics.find((x) => x.id === r.fabricId) : undefined;
     const who = s.people.find((p) => p.id === r.by);
     const gone = r.kind === "edit" && !f;
-    const unit = r.data.type === "Thread" || (!r.data.type && f?.unit === "spools") ? "spools" : "m";
-    const changes = (Object.keys(r.data) as (keyof FabricFields)[]).filter((k) => k !== "unit");
+    const unit = r.data.unit ?? f?.unit ?? "m";
+    const changes = (Object.keys(r.data) as (keyof FabricFields)[]);
     return (
       <div className="list-row" key={id}>
         <Swatch hex={r.data.hex ?? f?.hex ?? "#ccc"} small />
@@ -370,7 +370,7 @@ function ApproveNew({ r, onClose, onApprove }: { r: FabricRequest; onClose: () =
           </div>
         </div>
         <label>
-          <span className="label">Reorder when stock falls below ({r.data.type === "Thread" ? "spools" : "m"})</span>
+          <span className="label">Reorder when stock falls below ({r.data.unit ?? "m"})</span>
           <input className="fld" type="number" min="0" step="1" inputMode="numeric" value={reorder} onChange={(e) => setReorder(e.target.value)} />
         </label>
         <div className="row2">

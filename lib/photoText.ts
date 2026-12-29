@@ -1,11 +1,11 @@
-import type { FabricType } from "./data";
+import type { FabricType, TypeRow, Unit } from "./data";
 
 /** One line of text read from a photo. `size` is the height of its letters. */
 export type Line = { text: string; size: number };
 
 export type CardFields = { name?: string; contact?: string; phone?: string; email?: string; place?: string };
 export type LabelFields = {
-  type?: FabricType; name?: string; nameAr?: string; colour?: string; colourAr?: string; hex?: string; qty?: number;
+  type?: FabricType; name?: string; nameAr?: string; colour?: string; colourAr?: string; hex?: string; qty?: number; unit?: Unit;
 };
 
 const AR = /[\u0600-\u06ff]/;
@@ -118,7 +118,7 @@ const LABEL = {
   colour: "colou?r(?: name)?|col|shade|اللون|لون",
   name: "fabric(?: name)?|article|quality|item|product|description|material|القماش|الصنف|اسم القماش|الخامة",
   type: "type|composition|content|النوع|التركيب",
-  qty: "qty|quantity|length|metres|meters|mtrs?|stock|الكمية|الطول|الأمتار",
+  qty: "qty|quantity|length|metres|meters|mtrs?|yards?|yds?|stock|الكمية|الطول|الأمتار",
 };
 /** The value after "Colour:", "اللون:" and so on. */
 function after(lines: string[], names: string): string | undefined {
@@ -131,8 +131,8 @@ function after(lines: string[], names: string): string | undefined {
 const titleCase = (t: string) => (t === t.toUpperCase() || t === t.toLowerCase() ? t.charAt(0).toUpperCase() + t.slice(1).toLowerCase() : t);
 const toNumber = (t: string) => Number(t.replace(",", "."));
 
-/** Finds the fabric type, name, colour and metres on a fabric label. */
-export function readLabel(raw: Line[]): LabelFields {
+/** Finds the fabric type (one of `types`), name, colour and metres or yards on a fabric label. */
+export function readLabel(raw: Line[], types?: TypeRow[]): LabelFields {
   const lines = raw.map((l) => tidy(l.text)).filter((t) => letters(t) >= 2 || /\d/.test(t));
   const out: LabelFields = {};
   const nameLine = after(lines, LABEL.name);
@@ -141,8 +141,9 @@ export function readLabel(raw: Line[]): LabelFields {
   // Trust a line that names the fabric before one that only lists what it is made of.
   for (const text of [nameLine, lines.filter((l) => !/%/.test(l)).join("\n"), typeLine, lines.join("\n")]) {
     if (!text) continue;
-    const hit = TYPES.find(([, re]) => re.test(text));
-    if (hit) { out.type = hit[0]; break; }
+    const hit = TYPES.find(([name, re]) => re.test(text) && (!types || types.some((t) => t.name === name)))?.[0]
+      ?? types?.find((t) => [t.name, t.nameAr].some((n) => n && word(n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).test(text)))?.name; // types the admin created
+    if (hit) { out.type = hit; break; }
   }
 
   const isField = (l: string) => Object.values(LABEL).some((n) => new RegExp(`^(?:${n})\\s*[:：]`, "i").test(l));
@@ -165,17 +166,18 @@ export function readLabel(raw: Line[]): LabelFields {
     out.hex = c[2];
   }
 
-  const M = /(?<![\d.,])(\d{1,4}(?:[.,]\d{1,2})?)\s*(?:m|mt|mtrs?|met(?:er|re)s?|متر|أمتار|م|spools?|بكرة)(?![A-Za-z\u0600-\u06ff²2/])/i;
+  const M = /(?<![\d.,])(\d{1,4}(?:[.,]\d{1,2})?)\s*(m|mt|mtrs?|met(?:er|re)s?|متر|أمتار|م|y|yds?|yards?|ياردة|يارد|spools?|بكرة)(?![A-Za-z\u0600-\u06ff²2/])/i;
   const qtyLine = after(lines, LABEL.qty);
-  const q = qtyLine?.match(M)?.[1] ?? qtyLine?.match(/^(\d{1,4}(?:[.,]\d{1,2})?)$/)?.[1]
-    ?? lines.filter((l) => !word("width|wide|عرض|العرض").test(l)).map((l) => l.match(M)?.[1]).find(Boolean);
-  if (q) out.qty = Math.round(toNumber(q) * 10) / 10;
+  const m = qtyLine?.match(M) ?? qtyLine?.match(/^(\d{1,4}(?:[.,]\d{1,2})?)$/)
+    ?? lines.filter((l) => !word("width|wide|عرض|العرض").test(l)).map((l) => l.match(M)).find(Boolean);
+  if (m) out.qty = Math.round(toNumber(m[1]) * 10) / 10;
+  if (m?.[2]) out.unit = /^(y|يارد)/i.test(m[2]) ? "yd" : /^(spool|بكرة)/i.test(m[2]) ? "spools" : "m";
   return out;
 }
 const COMPANY_ONLY = word("co|company|ltd|llc|textiles|fabrics|mills?|trading|www|شركة|مؤسسة|للأقمشة");
 
 /** The label's details as form values (stock is typed text in a form). */
-export const labelForm = (r: LabelFields): Partial<Record<"name" | "nameAr" | "colour" | "colourAr" | "hex" | "qty", string>> & { type?: FabricType } => ({
+export const labelForm = (r: LabelFields): Partial<Record<"name" | "nameAr" | "colour" | "colourAr" | "hex" | "qty", string>> & { type?: FabricType; unit?: Unit } => ({
   ...r, qty: r.qty === undefined ? undefined : String(r.qty),
 });
 

@@ -1,7 +1,34 @@
 import { makeBarcode } from "./barcode";
 
-export type FabricType = "Velvet" | "Silk" | "Chiffon" | "Linen" | "Cotton" | "Satin" | "Crepe" | "Lace" | "Lining" | "Thread";
-export const FABRIC_TYPES: FabricType[] = ["Velvet", "Silk", "Chiffon", "Linen", "Cotton", "Satin", "Crepe", "Lace", "Lining", "Thread"];
+/** Fabric types are a list the admin can add to and delete from. These are the starting ones. */
+export type FabricType = string;
+export type TypeRow = { name: string; nameAr: string };
+export const FABRIC_TYPES: TypeRow[] = [
+  { name: "Velvet", nameAr: "مخمل" }, { name: "Silk", nameAr: "حرير" }, { name: "Chiffon", nameAr: "شيفون" }, { name: "Linen", nameAr: "كتان" },
+  { name: "Cotton", nameAr: "قطن" }, { name: "Satin", nameAr: "ساتان" }, { name: "Crepe", nameAr: "كريب" }, { name: "Lace", nameAr: "دانتيل" },
+  { name: "Lining", nameAr: "بطانة" }, { name: "Thread", nameAr: "خيوط" },
+];
+/** Check a new type's name; returns an error message or "". */
+export function checkType(name: string, types: TypeRow[]): string {
+  const n = name.trim();
+  if (!n) return "Enter the type's name in English";
+  if (n.length > 30) return "The name must be 30 characters or fewer";
+  if (types.some((t) => t.name.toLowerCase() === n.toLowerCase())) return "That type is already in the list";
+  return "";
+}
+
+/** What stock is counted in. */
+export type Unit = "m" | "yd" | "spools";
+export const UNITS: { id: Unit; name: string; one: string }[] = [
+  { id: "m", name: "Metres (m)", one: "m" }, { id: "yd", name: "Yards (yd)", one: "yd" }, { id: "spools", name: "Spools", one: "spool" },
+];
+/** "m", "yd" or "spool", for "per …". */
+export const perUnit = (u: Unit) => UNITS.find((x) => x.id === u)?.one ?? "m";
+/** "159 m · 20 yd · 12 spools": totals of different units are never added together. */
+export function sumByUnit(list: { qty: number; unit: Unit }[]): string {
+  return UNITS.map((u) => [list.filter((x) => x.unit === u.id).reduce((a, x) => a + x.qty, 0), u.id] as const)
+    .filter(([n]) => n > 0).map(([n, u]) => `${fmtQty(Math.round(n * 10) / 10)} ${u}`).join(" · ");
+}
 
 /** Sales branches. Each has its own stock and currency (both currencies use 3 decimals). */
 export type Branch = "kw" | "bh";
@@ -36,7 +63,7 @@ export type Fabric = {
   hex: string;
   qty: number;
   reorder: number;
-  unit: "m" | "spools";
+  unit: Unit;
   supplierId: string;
   /** Sale price per metre or spool, in the branch's currency. */
   price: number;
@@ -87,8 +114,8 @@ export type Entry = {
 
 /** Fabric details an input user may suggest. Reorder level and supplier stay with the admin. */
 export type FabricFields = Pick<Fabric, "name" | "colour" | "nameAr" | "colourAr" | "type" | "hex" | "qty" | "unit">;
-/** Names and details the admin can change on a fabric. The unit follows the type. */
-export type FabricDetails = Pick<Fabric, "name" | "colour" | "nameAr" | "colourAr" | "type" | "hex" | "supplierId">;
+/** Names and details the admin can change on a fabric. */
+export type FabricDetails = Pick<Fabric, "name" | "colour" | "nameAr" | "colourAr" | "type" | "hex" | "unit" | "supplierId">;
 export const REQUEST_FIELDS: (keyof FabricFields)[] = ["name", "colour", "nameAr", "colourAr", "type", "hex", "qty", "unit"];
 
 /** A suggested new fabric, or suggested changes to one, waiting for the admin. */
@@ -102,6 +129,7 @@ export type FabricRequest = {
   status: "waiting" | "approved" | "rejected";
 };
 
+/** The usual unit for a type, until someone picks another. */
 export const unitFor = (t: FabricType): Fabric["unit"] => (t === "Thread" ? "spools" : "m");
 
 /** Check suggested fabric details; returns an error message or "". */
@@ -109,7 +137,8 @@ export function checkFields(d: Partial<FabricFields>, kind: "add" | "edit"): str
   if (kind === "add" && (!d.name?.trim() || !d.colour?.trim())) return "Fabric and colour names are needed";
   if (d.name !== undefined && (!d.name.trim() || d.name.length > 60)) return "Fabric name must be 1 to 60 characters";
   if (d.colour !== undefined && (!d.colour.trim() || d.colour.length > 60)) return "Colour name must be 1 to 60 characters";
-  if (d.type !== undefined && !FABRIC_TYPES.includes(d.type)) return "Choose a fabric type";
+  if (d.type !== undefined && (!d.type.trim() || d.type.length > 30)) return "Choose a fabric type";
+  if (d.unit !== undefined && !UNITS.some((u) => u.id === d.unit)) return "Choose metres, yards or spools";
   if (d.hex !== undefined && !/^#[0-9a-fA-F]{6}$/.test(d.hex)) return "Choose a swatch colour";
   if (d.qty !== undefined && !(Number.isFinite(d.qty) && d.qty >= 0)) return "Stock must be 0 or more";
   if (kind === "edit" && Object.keys(d).length === 0) return "Change at least one detail first";
@@ -211,6 +240,7 @@ export const PERMISSIONS: [string, boolean, boolean][] = [
   ["Add or change fabric photos", true, false],
   ["See stock left (own branch only)", true, true],
   ["Add, edit or delete fabrics directly", true, false],
+  ["Create and delete fabric types", true, false],
   ["Set reorder levels and suppliers", true, false],
   ["Approve or reject entries", true, false],
   ["Manage suppliers, their contacts and orders", true, false],

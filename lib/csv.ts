@@ -1,5 +1,7 @@
 import type { Branch, Fabric, Supplier } from "./data";
 
+const perUnit = (u: Fabric["unit"]) => (u === "spools" ? "spool" : u);
+
 // Files that open in Excel, Numbers and Google Sheets, and that another app can import.
 // One row per fabric or supplier; `id` never changes, and `supplier_id` links the two files.
 
@@ -25,7 +27,7 @@ export function fabricsCsv(fabrics: Fabric[], suppliers: Supplier[]): string {
       "currency", "sale_price_per_unit", "supplier_price_per_unit", "supplier_id", "supplier", "has_photo"],
     ...rows.map((f) => {
       const b = BRANCH[f.branch];
-      return [f.id, f.barcode, b.code, b.name, f.name, f.colour, f.nameAr, f.colourAr, f.type, f.hex, f.qty, f.unit === "m" ? "m" : "spool", f.reorder,
+      return [f.id, f.barcode, b.code, b.name, f.name, f.colour, f.nameAr, f.colourAr, f.type, f.hex, f.qty, perUnit(f.unit), f.reorder,
         b.currency, f.price.toFixed(3), f.cost.toFixed(3), f.supplierId, names.get(f.supplierId) ?? "", f.photo ? "yes" : "no"];
     }),
   ]);

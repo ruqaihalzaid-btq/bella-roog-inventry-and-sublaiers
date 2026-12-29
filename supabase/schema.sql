@@ -27,10 +27,36 @@ create table if not exists public.fabrics (
   hex text not null default '#cccccc',
   qty numeric not null default 0 check (qty >= 0),
   reorder numeric not null default 0 check (reorder >= 0),
-  unit text not null default 'm' check (unit in ('m', 'spools')),
+  unit text not null default 'm' check (unit in ('m', 'yd', 'spools')),
   supplier_id text not null default 's1',
   created_at timestamptz not null default now()
 );
+-- Stock is counted in metres, yards or spools.
+alter table public.fabrics drop constraint if exists fabrics_unit_check;
+alter table public.fabrics add constraint fabrics_unit_check check (unit in ('m', 'yd', 'spools'));
+
+-- Fabric types: everyone with access sees them; the admin creates and deletes them.
+create table if not exists public.fabric_types (
+  name text primary key check (name = btrim(name) and length(name) between 1 and 30),
+  name_ar text not null default '' check (length(name_ar) <= 30),
+  position int not null default 0,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists fabric_types_name_key on public.fabric_types (lower(name));
+insert into public.fabric_types (name, name_ar, position)
+select * from (values
+  ('Velvet', 'مخمل', 1), ('Silk', 'حرير', 2), ('Chiffon', 'شيفون', 3), ('Linen', 'كتان', 4), ('Cotton', 'قطن', 5),
+  ('Satin', 'ساتان', 6), ('Crepe', 'كريب', 7), ('Lace', 'دانتيل', 8), ('Lining', 'بطانة', 9), ('Thread', 'خيوط', 10)
+) as v
+where not exists (select 1 from public.fabric_types);
+-- A type that a fabric still uses can't be deleted.
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'fabrics_type_fk') then
+    alter table public.fabrics add constraint fabrics_type_fk foreign key (type) references public.fabric_types (name);
+  end if;
+end $$;
+
 -- Each branch keeps its own stock.
 alter table public.fabrics add column if not exists branch text not null default 'kw' check (branch in ('kw', 'bh'));
 -- Sale price per metre (or spool), in the branch's currency. Staff in that branch can see it.
@@ -211,6 +237,7 @@ alter table public.fabric_requests enable row level security;
 alter table public.sales enable row level security;
 alter table public.fabric_costs enable row level security;
 alter table public.suppliers enable row level security;
+alter table public.fabric_types enable row level security;
 
 drop policy if exists "see own profile or admin sees all" on public.profiles;
 create policy "see own profile or admin sees all" on public.profiles
@@ -256,6 +283,16 @@ create policy "admin only: supplier prices" on public.fabric_costs
 drop policy if exists "admin only: suppliers" on public.suppliers;
 create policy "admin only: suppliers" on public.suppliers
   for all using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists "members see fabric types" on public.fabric_types;
+create policy "members see fabric types" on public.fabric_types
+  for select using (public.is_member());
+drop policy if exists "admin creates fabric types" on public.fabric_types;
+create policy "admin creates fabric types" on public.fabric_types
+  for insert with check (public.is_admin());
+drop policy if exists "admin deletes fabric types" on public.fabric_types;
+create policy "admin deletes fabric types" on public.fabric_types
+  for delete using (public.is_admin());
 
 drop policy if exists "own sales or admin sees all" on public.sales;
 create policy "own sales or admin sees all" on public.sales
@@ -351,8 +388,9 @@ begin
 
   d := r.data;
   t := d ->> 'type';
-  if t is not null and t not in ('Velvet', 'Silk', 'Chiffon', 'Linen', 'Cotton', 'Satin', 'Crepe', 'Lace', 'Lining', 'Thread') then raise exception 'Unknown fabric type'; end if;
+  if t is not null and not exists (select 1 from fabric_types where name = t) then raise exception 'Unknown fabric type'; end if;
   if d ? 'hex' and (d ->> 'hex') !~ '^#[0-9a-fA-F]{6}$' then raise exception 'Swatch colour is not valid'; end if;
+  if d ? 'unit' and coalesce(d ->> 'unit', '') not in ('m', 'yd', 'spools') then raise exception 'Unknown unit'; end if;
   if d ? 'qty' then
     begin q := (d ->> 'qty')::numeric; exception when others then raise exception 'Stock is not a number'; end;
     if q < 0 then raise exception 'Stock must be 0 or more'; end if;
@@ -369,7 +407,7 @@ begin
       (select branch from profiles where id = r."by"),
       btrim(d ->> 'name'), btrim(d ->> 'colour'), coalesce(d ->> 'name_ar', ''), coalesce(d ->> 'colour_ar', ''),
       coalesce(t, 'Velvet'), coalesce(d ->> 'hex', '#cccccc'), coalesce(q, 0), greatest(0, coalesce(reorder_level, 10)),
-      case when coalesce(t, 'Velvet') = 'Thread' then 'spools' else 'm' end, coalesce(supplier, 's1')
+      coalesce(d ->> 'unit', case when coalesce(t, 'Velvet') = 'Thread' then 'spools' else 'm' end), coalesce(supplier, 's1')
     );
   else
     if not exists (select 1 from fabrics where id = r.fabric_id) then raise exception 'That fabric was removed'; end if;
@@ -381,7 +419,7 @@ begin
       type = coalesce(t, type),
       hex = coalesce(d ->> 'hex', hex),
       qty = coalesce(q, qty),
-      unit = case when coalesce(t, type) = 'Thread' then 'spools' else 'm' end
+      unit = coalesce(d ->> 'unit', unit)
     where id = r.fabric_id;
   end if;
 
@@ -422,9 +460,9 @@ grant execute on function public.is_admin(), public.is_member(), public.my_branc
 
 -- Table access: signed-in people only, and the rules above decide which rows. Visitors get nothing.
 revoke all on public.profiles, public.fabrics, public.fabric_costs, public.suppliers, public.entries,
-  public.orders, public.fabric_requests, public.sales from anon;
+  public.orders, public.fabric_requests, public.sales, public.fabric_types from anon;
 grant select, insert, update, delete on public.profiles, public.fabrics, public.fabric_costs, public.suppliers, public.entries,
-  public.orders, public.fabric_requests, public.sales to authenticated;
+  public.orders, public.fabric_requests, public.sales, public.fabric_types to authenticated;
 
 -- Live updates so every phone sees changes straight away -----------------------------------
 do $$
@@ -437,6 +475,7 @@ begin
   begin alter publication supabase_realtime add table public.sales; exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.fabric_costs; exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.suppliers; exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.fabric_types; exception when duplicate_object then null; end;
 end $$;
 
 -- Starting fabrics (only added when the table is empty) ----------------------------------------

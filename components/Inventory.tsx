@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BRANCHES, FABRIC_TYPES, checkFields, checkMoney, fmtMoney, fmtQty, statusOf, unitFor, type Branch, type Fabric, type FabricDetails, type FabricType } from "@/lib/data";
+import { BRANCHES, checkFields, checkMoney, fmtMoney, fmtQty, statusOf, sumByUnit, unitFor, type Branch, type Fabric, type FabricDetails, type FabricType, type Unit } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { Dialog, Icon, Price, StatusPill } from "./ui";
 import { Barcode, PrintLabels } from "./Barcode";
@@ -9,6 +9,7 @@ import { cleanCode } from "@/lib/barcode";
 import { fabricsCsv, saveCsv } from "@/lib/csv";
 import { FabricPicButton, PhotoField } from "./FabricPhoto";
 import { SupplierForm } from "./Suppliers";
+import { TypesDialog, UnitPick } from "./Types";
 import { PhotoReader } from "./PhotoReader";
 import { fillForm, labelForm, readLabel } from "@/lib/photoText";
 
@@ -36,7 +37,7 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
   const { s, all, branch } = useStore();
   const [types, setTypes] = useState<FabricType[]>([]);
   const [q, setQ] = useState("");
-  const [dlg, setDlg] = useState<"add" | "record" | Fabric | null>(null);
+  const [dlg, setDlg] = useState<"add" | "record" | "types" | Fabric | null>(null);
   const [printing, setPrinting] = useState<Fabric[] | null>(null);
 
   const supplierName = (id: string) => s.suppliers.find((x) => x.id === id)?.name ?? "";
@@ -53,8 +54,6 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
 
   const low = s.fabrics.filter((f) => f.qty < f.reorder);
   const openOrders = s.orders.filter((o) => o.status === "open");
-  const metres = s.fabrics.filter((f) => f.unit === "m").reduce((a, f) => a + f.qty, 0);
-  const spools = s.fabrics.filter((f) => f.unit === "spools").reduce((a, f) => a + f.qty, 0);
   const toggle = (t: FabricType) => setTypes((ts) => (ts.includes(t) ? ts.filter((x) => x !== t) : [...ts, t]));
 
   return (
@@ -90,7 +89,7 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
         <div className="tile">
           <span className="lbl">Fabrics tracked</span>
           <span className="big">{s.fabrics.length}</span>
-          <span className="sub">{fmtQty(metres)} m · {fmtQty(spools)} spools</span>
+          <span className="sub">{sumByUnit(s.fabrics) || "No stock yet"}</span>
         </div>
         <div className={low.length ? "tile warn" : "tile"}>
           <span className="lbl">Below reorder level</span>
@@ -100,7 +99,7 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
         <div className="tile">
           <span className="lbl">On order</span>
           <span className="big">{openOrders.length}</span>
-          <span className="sub">{fmtQty(openOrders.reduce((a, o) => a + o.qty, 0))} m on the way</span>
+          <span className="sub">{sumByUnit(openOrders.map((o) => ({ qty: o.qty, unit: s.fabrics.find((f) => f.id === o.fabricId)?.unit ?? "m" }))) || "Nothing"} on the way</span>
         </div>
         <div className="tile dark">
           <span className="lbl">Stock value</span>
@@ -121,12 +120,15 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
             <button className="chip" aria-pressed={types.length === 0} onClick={() => setTypes([])}>
               All
             </button>
-            {FABRIC_TYPES.map((t) => (
+            {s.types.map(({ name: t }) => (
               <button key={t} className="chip" aria-pressed={types.includes(t)} onClick={() => toggle(t)}>
                 {t}
               </button>
             ))}
           </div>
+          <button className="btn ghost sm" onClick={() => setDlg("types")}>
+            <Icon name="pen" size={15} /> Edit types
+          </button>
           <label className="search">
             <Icon name="search" size={18} />
             <span className="sr">Search fabrics, suppliers or barcode</span>
@@ -152,7 +154,7 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
               <th>Fabric</th>
               <th>Type</th>
               <th className="num">In stock</th>
-              <th>Price per {"m / spool"}</th>
+              <th>Price per unit</th>
               <th className="num">Reorder at</th>
               <th>Supplier</th>
               <th>Status</th>
@@ -224,6 +226,7 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
       </section>
 
       {dlg === "add" && <AddFabric onClose={() => setDlg(null)} notify={notify} />}
+      {dlg === "types" && <TypesDialog onClose={() => setDlg(null)} notify={notify} />}
       {dlg === "record" && <RecordEntry onClose={() => setDlg(null)} notify={notify} />}
       {dlg && typeof dlg === "object" && <EditFabric f={dlg} onClose={() => setDlg(null)} notify={notify} onPrint={() => setPrinting([dlg])} />}
       {printing && <PrintLabels fabrics={printing} onDone={() => setPrinting(null)} />}
@@ -231,13 +234,14 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
   );
 }
 
-const stay = () => {}; // the supplier form is open on top
+const stay = () => {}; // another form is open on top
 
 function AddFabric({ onClose, notify }: { onClose: () => void; notify: (m: string) => void }) {
   const { s, d, branch } = useStore();
   const lastPhoto = useRef<ReturnType<typeof labelForm>>({});
-  const blank = { name: "", colour: "", type: "Velvet" as FabricType, hex: "#c9a7a0", qty: "0", reorder: "10", supplierId: s.suppliers[0]?.id ?? "", nameAr: "", colourAr: "", price: "", cost: "", photo: "" };
+  const blank = { name: "", colour: "", type: s.types[0]?.name ?? "", unit: unitFor(s.types[0]?.name ?? "") as Unit, hex: "#c9a7a0", qty: "0", reorder: "10", supplierId: s.suppliers[0]?.id ?? "", nameAr: "", colourAr: "", price: "", cost: "", photo: "" };
   const [f, setF] = useState(blank);
+  const [typesOpen, setTypesOpen] = useState(false);
   const [newSupplier, setNewSupplier] = useState(false);
   // A supplier added from here is chosen as soon as it is saved.
   const added = useRef<{ name: string; before: Set<string> } | null>(null);
@@ -249,11 +253,11 @@ function AddFabric({ onClose, notify }: { onClose: () => void; notify: (m: strin
     setF((o) => ({ ...o, supplierId: hit.id }));
   }, [s.suppliers]);
   const priceErr = checkMoney(money(f.price), true) || checkMoney(money(f.cost), true);
-  const ok = f.name.trim() && f.colour.trim() && f.supplierId && Number(f.qty) >= 0 && Number(f.reorder) >= 0 && !priceErr;
+  const ok = f.name.trim() && f.colour.trim() && s.types.some((t) => t.name === f.type) && f.supplierId && Number(f.qty) >= 0 && Number(f.reorder) >= 0 && !priceErr;
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   return (
     <>
-    <Dialog title={`Add fabric · ${BRANCHES[branch].flag} ${BRANCHES[branch].name}`} onClose={newSupplier ? stay : onClose}>
+    <Dialog title={`Add fabric · ${BRANCHES[branch].flag} ${BRANCHES[branch].name}`} onClose={newSupplier || typesOpen ? stay : onClose}>
       <form
         style={{ display: "grid", gap: 12 }}
         onSubmit={(e) => {
@@ -263,7 +267,7 @@ function AddFabric({ onClose, notify }: { onClose: () => void; notify: (m: strin
             type: "addFabric",
             fabric: {
               name: f.name.trim(), colour: f.colour.trim(), nameAr: f.nameAr.trim(), colourAr: f.colourAr.trim(), type: f.type, hex: f.hex,
-              qty: Number(f.qty), reorder: Number(f.reorder), unit: f.type === "Thread" ? "spools" : "m", supplierId: f.supplierId,
+              qty: Number(f.qty), reorder: Number(f.reorder), unit: f.unit, supplierId: f.supplierId,
               branch, price: money(f.price), cost: money(f.cost), photo: f.photo,
             },
           });
@@ -273,9 +277,9 @@ function AddFabric({ onClose, notify }: { onClose: () => void; notify: (m: strin
       >
         <PhotoReader
           what="Read fabric label"
-          hint="Take a photo of the label or invoice line. It fills in the type, name, colour and metres."
+          hint="Take a photo of the label or invoice line. It fills in the type, name, colour and metres or yards."
           onLines={(lines) => {
-            const r = readLabel(lines);
+            const r = readLabel(lines, s.types);
             const last = lastPhoto.current;
             const found = labelForm(r);
             lastPhoto.current = found;
@@ -296,7 +300,7 @@ function AddFabric({ onClose, notify }: { onClose: () => void; notify: (m: strin
         </div>
         <div className="grid2">
           <label><span className="label">Type</span>
-            <select className="fld" value={f.type} onChange={set("type")}>{FABRIC_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
+            <select className="fld" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value, unit: unitFor(f.type) === f.unit ? unitFor(e.target.value) : f.unit })}>{s.types.map((t) => <option key={t.name}>{t.name}</option>)}</select>
           </label>
           <label><span className="label">Supplier</span>
             <select className="fld" value={f.supplierId} onChange={set("supplierId")}>{s.suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
@@ -305,8 +309,12 @@ function AddFabric({ onClose, notify }: { onClose: () => void; notify: (m: strin
         <button type="button" className="btn ghost sm" onClick={() => setNewSupplier(true)}>
           <Icon name="plus" size={16} /> New supplier (name, telephone, address)
         </button>
+        <button type="button" className="btn ghost sm" onClick={() => setTypesOpen(true)}>
+          <Icon name="pen" size={15} /> Create or delete types
+        </button>
+        <UnitPick value={f.unit} onChange={(unit) => setF({ ...f, unit })} />
         <div className="grid2">
-          <label><span className="label">In stock ({f.type === "Thread" ? "spools" : "m"})</span><input className="fld" type="number" min="0" step="0.5" inputMode="decimal" value={f.qty} onChange={set("qty")} /></label>
+          <label><span className="label">In stock ({f.unit})</span><input className="fld" type="number" min="0" step="0.5" inputMode="decimal" value={f.qty} onChange={set("qty")} /></label>
           <label><span className="label">Reorder at</span><input className="fld" type="number" min="0" step="1" inputMode="numeric" value={f.reorder} onChange={set("reorder")} /></label>
         </div>
         <PriceFields branch={branch} price={f.price} cost={f.cost} setPrice={(v) => setF({ ...f, price: v })} setCost={(v) => setF({ ...f, cost: v })} />
@@ -317,6 +325,7 @@ function AddFabric({ onClose, notify }: { onClose: () => void; notify: (m: strin
         </div>
       </form>
     </Dialog>
+    {typesOpen && <TypesDialog onClose={() => setTypesOpen(false)} notify={notify} onAdded={(type) => setF((o) => ({ ...o, type }))} />}
     {newSupplier && (
       <SupplierForm
         x={null}
@@ -332,11 +341,11 @@ function AddFabric({ onClose, notify }: { onClose: () => void; notify: (m: strin
 function EditFabric({ f, onClose, notify, onPrint }: { f: Fabric; onClose: () => void; notify: (m: string) => void; onPrint: () => void }) {
   const { s, d } = useStore();
   const [x, setX] = useState<FabricDetails>({
-    name: f.name, colour: f.colour, nameAr: f.nameAr, colourAr: f.colourAr, type: f.type, hex: f.hex, supplierId: f.supplierId,
+    name: f.name, colour: f.colour, nameAr: f.nameAr, colourAr: f.colourAr, type: f.type, hex: f.hex, unit: f.unit, supplierId: f.supplierId,
   });
+  const [typesOpen, setTypesOpen] = useState(false);
   const set = (k: keyof FabricDetails) => (e: { target: { value: string } }) => setX({ ...x, [k]: e.target.value });
   const details: FabricDetails = { ...x, name: x.name.trim(), colour: x.colour.trim(), nameAr: x.nameAr.trim(), colourAr: x.colourAr.trim() };
-  const unit = unitFor(x.type);
   const [qty, setQty] = useState(String(f.qty));
   const [reorder, setReorder] = useState(String(f.reorder));
   const [price, setPrice] = useState(f.price ? String(f.price) : "");
@@ -344,9 +353,10 @@ function EditFabric({ f, onClose, notify, onPrint }: { f: Fabric; onClose: () =>
   const [photo, setPhoto] = useState(f.photo);
   const [sure, setSure] = useState(false);
   const priceErr = checkMoney(money(price), true) || checkMoney(money(cost), true);
-  const err = checkFields(details, "add") || priceErr;
+  const err = checkFields(details, "add") || (s.types.some((t) => t.name === x.type) ? "" : "Choose a fabric type") || priceErr;
   return (
-    <Dialog title={`${f.colour} ${f.name.toLowerCase()}`} onClose={onClose}>
+    <>
+    <Dialog title={`${f.colour} ${f.name.toLowerCase()}`} onClose={typesOpen ? stay : onClose}>
       <form
         style={{ display: "grid", gap: 12 }}
         onSubmit={(e) => {
@@ -367,15 +377,20 @@ function EditFabric({ f, onClose, notify, onPrint }: { f: Fabric; onClose: () =>
         </div>
         <div className="grid2">
           <label><span className="label">Type</span>
-            <select className="fld" value={x.type} onChange={set("type")}>{FABRIC_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
+            <select className="fld" value={x.type} onChange={set("type")}>{s.types.map((t) => <option key={t.name}>{t.name}</option>)}</select>
           </label>
           <label><span className="label">Swatch</span><input className="fld" type="color" value={x.hex} onChange={set("hex")} style={{ padding: 4 }} /></label>
         </div>
+        <button type="button" className="btn ghost sm" onClick={() => setTypesOpen(true)}>
+          <Icon name="pen" size={15} /> Create or delete types
+        </button>
         <label><span className="label">Supplier</span>
           <select className="fld" value={x.supplierId} onChange={set("supplierId")}>{s.suppliers.map((y) => <option key={y.id} value={y.id}>{y.name}</option>)}</select>
         </label>
+        <UnitPick value={x.unit} onChange={(unit) => setX({ ...x, unit })} />
+        {x.unit !== f.unit && <p className="hint" role="status">The numbers don't change by themselves. Check the stock, reorder level and prices for the new unit (1 yard = 0.914 metres).</p>}
         <div className="grid2">
-          <label><span className="label">In stock ({unit})</span><input className="fld" type="number" min="0" step="0.5" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} /></label>
+          <label><span className="label">In stock ({x.unit})</span><input className="fld" type="number" min="0" step="0.5" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} /></label>
           <label><span className="label">Reorder at</span><input className="fld" type="number" min="0" step="1" inputMode="numeric" value={reorder} onChange={(e) => setReorder(e.target.value)} /></label>
         </div>
         <PhotoField value={photo} onChange={setPhoto} />
@@ -397,14 +412,16 @@ function EditFabric({ f, onClose, notify, onPrint }: { f: Fabric; onClose: () =>
           onClick={() => {
             if (!sure) return setSure(true);
             d({ type: "deleteFabric", id: f.id });
-            notify("Fabric removed");
+            notify("Fabric deleted");
             onClose();
           }}
         >
-          {sure ? "Tap again to remove this fabric" : "Remove fabric"}
+          {sure ? "Tap again to delete this fabric" : "Delete fabric"}
         </button>
       </form>
     </Dialog>
+    {typesOpen && <TypesDialog onClose={() => setTypesOpen(false)} notify={notify} onAdded={(type) => setX((o) => ({ ...o, type }))} />}
+    </>
   );
 }
 

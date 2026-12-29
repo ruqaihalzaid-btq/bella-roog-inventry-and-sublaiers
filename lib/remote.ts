@@ -1,4 +1,4 @@
-import { unitFor, type Branch, type Entry, type Fabric, type FabricDetails, type FabricFields, type FabricRequest, type FabricType, type Order, type Person, type Sale, type Supplier, type SupplierFields } from "./data";
+import { type Branch, type Entry, type Fabric, type FabricDetails, type FabricFields, type FabricRequest, type FabricType, type Order, type Person, type Sale, type Supplier, type SupplierFields, type TypeRow } from "./data";
 import { photoBlob } from "./photo";
 import { phoneFromLogin, showPhone } from "./phone";
 import { supabase } from "./supabase";
@@ -11,7 +11,7 @@ const branchOf = (v: unknown): Branch => (v === "bh" ? "bh" : "kw");
 const toFabric = (r: Row, costs: Map<string, number>, photos: Map<string, string>): Fabric => ({
   photo: photos.get(String(r.photo ?? "")) ?? "",
   id: String(r.id), branch: branchOf(r.branch), barcode: String(r.barcode ?? ""), price: num(r.price), cost: costs.get(String(r.id)) ?? 0, name: String(r.name), colour: String(r.colour), nameAr: String(r.name_ar ?? ""), colourAr: String(r.colour_ar ?? ""),
-  type: r.type as FabricType, hex: String(r.hex), qty: num(r.qty), reorder: num(r.reorder), unit: r.unit === "spools" ? "spools" : "m",
+  type: r.type as FabricType, hex: String(r.hex), qty: num(r.qty), reorder: num(r.reorder), unit: r.unit === "spools" || r.unit === "yd" ? r.unit : "m",
   supplierId: String(r.supplier_id),
 });
 const toEntry = (r: Row): Entry => ({
@@ -96,7 +96,7 @@ export async function fetchAll() {
   const since = new Date();
   since.setMonth(since.getMonth() - 1, 1);
   since.setHours(0, 0, 0, 0);
-  const [f, e, o, p, r, x, k, u] = await Promise.all([
+  const [f, e, o, p, r, x, k, u, y] = await Promise.all([
     c.from("fabrics").select("*").order("created_at"),
     c.from("entries").select("*").order("at", { ascending: false }).limit(200),
     c.from("orders").select("*").order("at", { ascending: false }).limit(100),
@@ -105,10 +105,12 @@ export async function fetchAll() {
     c.from("sales").select("*").gte("at", since.toISOString()).order("at", { ascending: false }).limit(5000),
     c.from("fabric_costs").select("*"), // empty unless you are the admin
     c.from("suppliers").select("*").order("created_at").order("id"), // admin only too
+    c.from("fabric_types").select("*").order("created_at").order("position"),
   ]);
   const costs = new Map((check(k) ?? []).map((row: Row) => [String(row.fabric_id), num(row.cost)]));
   const photos = await photoLinks((check(f) ?? []).map((row: Row) => String(row.photo ?? "")).filter(Boolean));
   return {
+    types: (check(y) ?? []).map((row: Row): TypeRow => ({ name: String(row.name), nameAr: String(row.name_ar ?? "") })),
     suppliers: (check(u) ?? []).map(toSupplier),
     sales: (check(x) ?? []).map(toSale),
     fabrics: (check(f) ?? []).map((row: Row) => toFabric(row, costs, photos)),
@@ -138,7 +140,7 @@ export const remote = {
   },
   editFabric: async (id: string, x: FabricDetails, qty: number, reorder: number, price: number, cost: number, photo?: string) => {
     check(await db().from("fabrics").update({
-      name: x.name, colour: x.colour, name_ar: x.nameAr, colour_ar: x.colourAr, type: x.type, hex: x.hex, unit: unitFor(x.type), supplier_id: x.supplierId,
+      name: x.name, colour: x.colour, name_ar: x.nameAr, colour_ar: x.colourAr, type: x.type, hex: x.hex, unit: x.unit, supplier_id: x.supplierId,
       qty, reorder, price,
     }).eq("id", id));
     check(await db().from("fabric_costs").upsert({ fabric_id: id, cost }));
@@ -158,6 +160,8 @@ export const remote = {
     check(await db().from("fabric_requests").insert({ kind, fabric_id: fabricId, data: toDbData(data) })),
   reviewRequest: async (id: string, ok: boolean, supplierId?: string, reorder?: number) =>
     check(await db().rpc("review_request", { request_id: id, ok, supplier: supplierId ?? null, reorder_level: reorder ?? null })),
+  addType: async (name: string, nameAr: string) => check(await db().from("fabric_types").insert({ name, name_ar: nameAr })),
+  deleteType: async (name: string) => check(await db().from("fabric_types").delete().eq("name", name)),
   saveSupplier: async (id: string | null, x: SupplierFields) => {
     const row = {
       name: x.name, place: x.place, lead_time: x.leadTime, min_order: x.minOrder, contact: x.contact, phone: x.phone, email: x.email,

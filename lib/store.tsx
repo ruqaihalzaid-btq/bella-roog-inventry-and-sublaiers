@@ -3,15 +3,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import {
-  FABRICS, PEOPLE, REQUEST_FIELDS, SUPPLIERS, checkFields, checkMoney, checkSupplier, seedEntries, seedOrders, seedRequests, seedSales, unitFor,
-  type Branch, type Entry, type Fabric, type FabricDetails, type FabricFields, type FabricRequest, type Order, type Person, type Sale, type Supplier, type SupplierFields,
+  FABRICS, FABRIC_TYPES, PEOPLE, REQUEST_FIELDS, SUPPLIERS, checkFields, checkMoney, checkSupplier, checkType, seedEntries, seedOrders, seedRequests, seedSales, unitFor,
+  type Branch, type Entry, type Fabric, type FabricDetails, type FabricFields, type FabricRequest, type Order, type Person, type Sale, type Supplier, type SupplierFields, type TypeRow,
 } from "./data";
 import { fetchAll, remote } from "./remote";
 import { nextBarcode } from "./barcode";
 import { isShared, supabase } from "./supabase";
 
 type State = {
-  fabrics: Fabric[]; entries: Entry[]; requests: FabricRequest[]; orders: Order[]; people: Person[]; sales: Sale[]; suppliers: Supplier[];
+  fabrics: Fabric[]; entries: Entry[]; requests: FabricRequest[]; orders: Order[]; people: Person[]; sales: Sale[]; suppliers: Supplier[]; types: TypeRow[];
   userId: string; lang: "en" | "ar";
   /** The branch the admin is looking at. Input users always see their own branch. */
   branch: Branch;
@@ -38,6 +38,8 @@ export type Action =
   | { type: "addSupplier"; supplier: SupplierFields }
   | { type: "editSupplier"; id: string; supplier: SupplierFields }
   | { type: "deleteSupplier"; id: string }
+  | { type: "addType"; name: string; nameAr: string }
+  | { type: "deleteType"; name: string }
   | { type: "reset" };
 
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -45,11 +47,11 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 function fresh(): State {
   const now = Date.now();
   return {
-    fabrics: FABRICS, entries: seedEntries(now), requests: seedRequests(now), orders: seedOrders(now), people: PEOPLE, sales: seedSales(now), suppliers: SUPPLIERS,
+    fabrics: FABRICS, entries: seedEntries(now), requests: seedRequests(now), orders: seedOrders(now), people: PEOPLE, sales: seedSales(now), suppliers: SUPPLIERS, types: FABRIC_TYPES,
     userId: "admin", lang: "en", branch: "kw",
   };
 }
-const empty: State = { fabrics: [], entries: [], requests: [], orders: [], people: [], sales: [], suppliers: [], userId: "", lang: "en", branch: "kw" };
+const empty: State = { fabrics: [], entries: [], requests: [], orders: [], people: [], sales: [], suppliers: [], types: [], userId: "", lang: "en", branch: "kw" };
 
 function addQty(fabrics: Fabric[], id: string, delta: number): Fabric[] {
   return fabrics.map((f) => (f.id === id ? { ...f, qty: Math.max(0, Math.round((f.qty + delta) * 10) / 10) } : f));
@@ -80,7 +82,7 @@ function reducer(s: State, a: Action): State {
       return { ...s, fabrics: [...s.fabrics, { ...a.fabric, id: uid(), barcode: nextBarcode(a.fabric.branch, s.fabrics.map((f) => f.barcode)) }] };
     case "editFabric":
       if (checkFields(a.details, "add")) return s;
-      return { ...s, fabrics: s.fabrics.map((f) => (f.id === a.id ? { ...f, ...a.details, unit: unitFor(a.details.type), qty: a.qty, reorder: a.reorder, price: a.price, cost: a.cost, photo: a.photo ?? f.photo } : f)) };
+      return { ...s, fabrics: s.fabrics.map((f) => (f.id === a.id ? { ...f, ...a.details, qty: a.qty, reorder: a.reorder, price: a.price, cost: a.cost, photo: a.photo ?? f.photo } : f)) };
     case "deleteFabric":
       return { ...s, fabrics: s.fabrics.filter((f) => f.id !== a.id) };
     case "createOrder":
@@ -112,7 +114,7 @@ function reducer(s: State, a: Action): State {
         const branch = s.people.find((p) => p.id === r.by)?.branch ?? "kw";
         const fabric: Fabric = {
           id: uid(), branch, barcode: nextBarcode(branch, s.fabrics.map((f) => f.barcode)), price: 0, cost: 0, photo: "", name: (d.name ?? "").trim(), colour: (d.colour ?? "").trim(), nameAr: d.nameAr ?? "", colourAr: d.colourAr ?? "",
-          type, hex: d.hex ?? "#cccccc", qty: Math.max(0, d.qty ?? 0), reorder: Math.max(0, a.reorder ?? 10), unit: unitFor(type),
+          type, hex: d.hex ?? "#cccccc", qty: Math.max(0, d.qty ?? 0), reorder: Math.max(0, a.reorder ?? 10), unit: d.unit ?? unitFor(type),
           supplierId: a.supplierId ?? "s1",
         };
         return { ...s, requests, fabrics: [...s.fabrics, fabric] };
@@ -123,7 +125,6 @@ function reducer(s: State, a: Action): State {
         const next = { ...f };
         for (const k of REQUEST_FIELDS) if (r.data[k] !== undefined) (next as Record<string, unknown>)[k] = r.data[k];
         next.qty = Math.max(0, next.qty);
-        next.unit = unitFor(next.type);
         return next;
       });
       return { ...s, requests, fabrics };
@@ -146,6 +147,12 @@ function reducer(s: State, a: Action): State {
     case "deleteSupplier":
       if (s.fabrics.some((f) => f.supplierId === a.id)) return s;
       return { ...s, suppliers: s.suppliers.filter((x) => x.id !== a.id) };
+    case "addType":
+      if (checkType(a.name, s.types)) return s;
+      return { ...s, types: [...s.types, { name: a.name, nameAr: a.nameAr }] };
+    case "deleteType":
+      if (s.fabrics.some((f) => f.type === a.name)) return s;
+      return { ...s, types: s.types.filter((t) => t.name !== a.name) };
     case "reset":
       return { ...fresh(), userId: s.userId, lang: s.lang, branch: s.branch };
   }
@@ -197,6 +204,10 @@ async function runRemote(a: Action) {
       if (err) throw new Error(err);
       return remote.saveSupplier(a.type === "editSupplier" ? a.id : null, a.supplier);
     }
+    case "addType":
+      return remote.addType(a.name, a.nameAr);
+    case "deleteType":
+      return remote.deleteType(a.name);
     case "deleteSupplier":
       return remote.deleteSupplier(a.id);
   }
@@ -310,6 +321,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       .on("postgres_changes", { event: "*", schema: "public", table: "sales" }, later)
       .on("postgres_changes", { event: "*", schema: "public", table: "fabric_costs" }, later)
       .on("postgres_changes", { event: "*", schema: "public", table: "suppliers" }, later)
+      .on("postgres_changes", { event: "*", schema: "public", table: "fabric_types" }, later)
       .subscribe();
     const onFocus = () => refresh();
     window.addEventListener("focus", onFocus);

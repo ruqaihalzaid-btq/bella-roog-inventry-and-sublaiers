@@ -390,7 +390,9 @@ test("someone waiting for access can't make themselves admin", async () => {
 });
 
 test("the database accepts every fabric type the app offers, and no others", async () => {
-  const FABRIC_TYPES = readFileSync(new URL("../lib/data.ts", import.meta.url), "utf8").match(/FABRIC_TYPES: FabricType\[\] = \[(.+?)\]/)[1].match(/\w+/g);
+  const list = readFileSync(new URL("../lib/data.ts", import.meta.url), "utf8").match(/FABRIC_TYPES: TypeRow\[\] = \[([^]+?)\n\]/)[1];
+  const FABRIC_TYPES = [...list.matchAll(/name: "(\w+)"/g)].map((m) => m[1]);
+  assert.deepEqual(FABRIC_TYPES, (await rows("u1", "select name from fabric_types order by position")).map((r) => r.name));
   assert.ok(FABRIC_TYPES.includes("Lace"));
   for (const type of [...FABRIC_TYPES, "Plastic"]) {
     await as("u1", "insert into fabric_requests (kind, data) values ('add', $1)", [{ name: "Type test", colour: type, type }]);
@@ -418,4 +420,35 @@ test("only the admin saves fabric photos; staff see their own branch's only", as
   assert.equal((await sees("admin")).length, 3, "staff can't delete photos");
   await fails("admin", "update fabrics set photo = 'https://elsewhere.example/x.jpg' where id = $1", [kw.id], /check constraint/);
   assert.equal((await rows(null, "select public from storage.buckets"))[0].public, false);
+});
+
+test("only the admin creates and deletes fabric types, and never one in use", async () => {
+  await as("admin", "insert into fabric_types (name, name_ar) values ('Organza', 'أورجانزا')");
+  assert.equal((await rows("u1", "select name_ar from fabric_types where name = 'Organza'"))[0].name_ar, "أورجانزا");
+  assert.equal((await rows("stranger", "select * from fabric_types")).length, 0);
+  await fails("anon", "select * from fabric_types", [], /permission denied/);
+  await fails("u1", "insert into fabric_types (name) values ('Mine')", [], /row-level security/);
+  await as("u1", "delete from fabric_types where name = 'Organza'");
+  await fails("admin", "insert into fabric_types (name) values ('organza')", [], /unique|duplicate/);
+  await fails("admin", "insert into fabric_types (name) values (' ')", [], /check constraint/);
+  await as("admin", "insert into fabrics (name, colour, type) values ('Organza', 'Mist', 'Organza')");
+  await fails("admin", "delete from fabric_types where name = 'Organza'", [], /foreign key/);
+  await as("admin", "delete from fabrics where colour = 'Mist'");
+  await as("admin", "delete from fabric_types where name = 'Organza'");
+  assert.equal((await rows("admin", "select * from fabric_types where name = 'Organza'")).length, 0);
+});
+
+test("stock can be counted in metres, yards or spools", async () => {
+  await as("u1", "insert into fabric_requests (kind, data) values ('add', $1)", [{ name: "Yard goods", colour: "Sky", type: "Cotton", qty: 20, unit: "yd" }]);
+  const next = async () => (await rows("admin", "select id from fabric_requests where status = 'waiting' order by at desc limit 1"))[0].id;
+  await as("admin", "select review_request($1, true)", [await next()]);
+  const f = await fabric("Sky");
+  assert.deepEqual([f.unit, Number(f.qty)], ["yd", 20]);
+  // Changing something else keeps the unit; changing the unit is possible too.
+  await as("u1", "insert into fabric_requests (kind, fabric_id, data) values ('edit', $1, $2)", [f.id, { type: "Linen" }]);
+  await as("admin", "select review_request($1, true)", [await next()]);
+  assert.equal((await fabric("Sky")).unit, "yd");
+  await as("u1", "insert into fabric_requests (kind, fabric_id, data) values ('edit', $1, $2)", [f.id, { unit: "inches" }]);
+  await fails("admin", "select review_request($1, true)", [await next()], /Unknown unit/);
+  await fails("admin", "update fabrics set unit = 'inches' where id = $1", [f.id], /check constraint/);
 });

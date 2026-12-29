@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { cleanCode, ean13Modules, isEan13 } from "@/lib/barcode";
-import { BRANCHES, fmtMoney, type Fabric } from "@/lib/data";
+import { BRANCHES, fmtMoney, perUnit, type Fabric } from "@/lib/data";
 import { Dialog, Icon } from "./ui";
 
 const QUIET_L = 11;
@@ -65,7 +65,7 @@ export function PrintLabels({ fabrics, onDone }: { fabrics: Fabric[]; onDone: ()
           <Barcode code={f.barcode} height={64} />
           <div className="label-bottom">
             <span>{BRANCHES[f.branch].flag} {BRANCHES[f.branch].name}</span>
-            {f.price > 0 && <b>{fmtMoney(f.price, f.branch)} / {f.unit === "m" ? "m" : "spool"}</b>}
+            {f.price > 0 && <b>{fmtMoney(f.price, f.branch)} / {perUnit(f.unit)}</b>}
           </div>
         </div>
       ))}

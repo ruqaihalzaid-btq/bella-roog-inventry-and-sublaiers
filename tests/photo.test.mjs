@@ -26,7 +26,7 @@ test("no company word: the biggest line is the name", () => {
 test("fabric label with field names", () => {
   assert.deepEqual(
     readLabel(L("AL NOOR TEXTILES", "Article: Silk Crepe", "Colour: Emerald", "Composition: 100% Silk", "Width: 1.5 m", "Weight: 90 g/m2", "Length: 25.5 m")),
-    { type: "Silk", name: "Silk Crepe", colour: "Emerald", colourAr: "زمردي", hex: "#2c6b5c", qty: 25.5 },
+    { type: "Silk", name: "Silk Crepe", colour: "Emerald", colourAr: "زمردي", hex: "#2c6b5c", qty: 25.5, unit: "m" },
   );
 });
 test("Arabic fabric label", () => {
@@ -62,4 +62,11 @@ test("cotton, satin, crepe and lace, in English and Arabic", () => {
   const type = (t) => readLabel(L(t)).type;
   assert.deepEqual(["Cotton poplin", "Satin", "CREPE", "French lace", "Cotton lace", "Silk crepe", "Satin lining"].map(type), ["Cotton", "Satin", "Crepe", "Lace", "Lace", "Silk", "Lining"]);
   assert.deepEqual(["قطن", "ساتان", "كريب", "دانتيل"].map(type), ["Cotton", "Satin", "Crepe", "Lace"]);
+});
+test("yards on a label, and types the admin created or deleted", () => {
+  const f = readLabel(L("Article: Organza", "Colour: Blush", "Length: 30 yards"), [{ name: "Organza", nameAr: "أورجانزا" }]);
+  assert.deepEqual([f.type, f.qty, f.unit], ["Organza", 30, "yd"]);
+  assert.equal(readLabel(L("أورجانزا"), [{ name: "Organza", nameAr: "أورجانزا" }]).type, "Organza");
+  assert.equal(readLabel(L("الكمية: 12 ياردة")).unit, "yd");
+  assert.equal(readLabel(L("Article: Velvet"), [{ name: "Silk", nameAr: "حرير" }]).type, undefined);
 });
