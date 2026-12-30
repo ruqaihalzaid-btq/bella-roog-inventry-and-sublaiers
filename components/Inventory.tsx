@@ -85,7 +85,7 @@ export default function Inventory({ notify, full }: { notify: (m: string) => voi
             <Icon name="pen" size={18} /> {tr("Record entry")}
           </button>}
           {full && <button className="btn ghost" onClick={() => setDlg("receipt")}>
-            <Icon name="camera" size={18} /> {tr("Read receipt")}
+            <Icon name="camera" size={18} /> {tr("Vendor receipt")}
           </button>}
           {full && <button className="btn" onClick={() => setDlg("add")}>
             <Icon name="plus" size={18} /> {tr("Add fabric")}

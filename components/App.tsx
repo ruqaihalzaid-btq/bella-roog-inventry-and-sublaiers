@@ -161,7 +161,7 @@ function Shell() {
         ) : view === "sales" ? (
           <Sales notify={notify} />
         ) : view === "suppliers" ? (
-          <Suppliers notify={notify} />
+          <Suppliers notify={notify} full={isAdmin} />
         ) : view === "orders" ? (
           <Orders notify={notify} />
         ) : (

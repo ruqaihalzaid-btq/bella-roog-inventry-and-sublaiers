@@ -316,6 +316,9 @@ table.inv { width: 100%; border-collapse: collapse; }
 .photo .hint { margin: 0; }
 .photo-row { display: flex; gap: 12px; align-items: flex-start; }
 .photo-row img { width: 84px; height: 64px; object-fit: cover; border-radius: 10px; flex: none; }
+.photo.big .photo-row { flex-direction: column; }
+.photo.big .photo-row img { width: 100%; height: auto; max-height: 300px; object-fit: contain; background: var(--bg); }
+.photo.big .photo-row > div { width: 100%; }
 .photo-row > div { flex: 1; min-width: 0; font-size: 13.5px; }
 .photo progress { width: 100%; height: 6px; accent-color: var(--ink); }
 .photo summary { cursor: pointer; font-size: 13px; color: var(--muted); padding: 4px 0; }

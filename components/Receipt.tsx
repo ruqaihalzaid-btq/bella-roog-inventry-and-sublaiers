@@ -66,9 +66,8 @@ export function ReceiptDialog({ onClose, notify }: { onClose: () => void; notify
     if (!(Number(r.qty) > 0)) return tr("Enter how much you bought");
     const f = known(r);
     if (f) return f.unit === r.unit ? "" : tr("This fabric's stock is counted in {0}. Choose the same here.", tr.unit(f.unit));
-    if (!r.name.trim()) return tr("Enter the fabric name in English");
-    if (!r.colour.trim()) return tr("Enter the colour in English");
     if (!s.types.some((t) => t.name === r.type)) return tr("Choose a fabric type");
+    if (!r.colour.trim()) return tr("Enter the colour in English");
     return tr(checkMoney(Number(r.cost || 0), true) || checkMoney(Number(r.price || 0), true));
   };
   const needsSupplier = rows.some((r) => !known(r)) && !supplierId;
@@ -88,7 +87,8 @@ export function ReceiptDialog({ onClose, notify }: { onClose: () => void; notify
         : await d({
           type: "addFabric",
           fabric: {
-            name: r.name.trim(), colour: r.colour.trim(), nameAr: r.nameAr.trim(), colourAr: r.colourAr.trim(), type: r.type, hex: r.hex, qty: Number(r.qty), reorder: 10,
+            name: r.name.trim() || r.type, // no description: the type is its name
+             colour: r.colour.trim(), nameAr: r.nameAr.trim(), colourAr: r.colourAr.trim(), type: r.type, hex: r.hex, qty: Number(r.qty), reorder: 10,
             unit: r.unit, supplierId, branch, price: Number(r.price || 0), cost: Number(r.cost || 0), photo: "", barcode: barcode13(r.barcode) || undefined,
           },
         });
@@ -104,7 +104,7 @@ export function ReceiptDialog({ onClose, notify }: { onClose: () => void; notify
 
   return (
     <>
-    <Dialog title={tr("Read receipt · {0}", `${BRANCHES[branch].flag} ${tr.branch(branch)}`)} onClose={newSupplier ? () => {} : onClose}>
+    <Dialog title={tr("Vendor receipt · {0}", `${BRANCHES[branch].flag} ${tr.branch(branch)}`)} onClose={newSupplier ? () => {} : onClose}>
       <form style={{ display: "grid", gap: 12 }} noValidate onSubmit={(e) => { e.preventDefault(); save(); }}>
         <PhotoReader
           rows
@@ -114,11 +114,12 @@ export function ReceiptDialog({ onClose, notify }: { onClose: () => void; notify
           onLines={(lines) => {
             const r = readReceipt(lines, s.types);
             setReceipt({ total: r.total, currency: r.currency });
-            setRows(r.items.map(toRow));
+            setRows(r.items.length ? r.items.map(toRow) : [{ ...toRow({}), askUnit: false }]); // nothing read: an empty item to type into, beside the photo
             setTried(false);
             return r.items.length ? [tr("fabrics on the receipt: {0}", r.items.length)] : [];
           }}
         />
+        {rows.length === 0 && <p className="hint">{tr("No photo? Add the items by hand with the button below.")}</p>}
         {receipt.currency && receipt.currency !== BRANCHES[branch].cur && rows.length > 0 && (
           <div className="err" role="alert">{tr("The receipt is in {0}. Change the prices to {1} before saving.", receipt.currency, cur)}</div>
         )}
@@ -139,29 +140,20 @@ export function ReceiptDialog({ onClose, notify }: { onClose: () => void; notify
           return (
             <fieldset key={r.key} className="item">
               <legend>{tr("Item {0}", i + 1)}</legend>
-              <label><span className="label"><Icon name="barcode" size={13} /> {tr("Barcode")}</span>
-                <input className="fld" dir="ltr" inputMode="numeric" value={r.barcode} maxLength={20} onChange={(ev) => set(r.key, { barcode: ev.target.value })} placeholder={tr("Leave empty and the website makes one")} aria-invalid={!!codeError(r)} />
-              </label>
-              {codeError(r) && !tried && <div className="err" role="alert">{codeError(r)}</div>}
               {f ? (
                 <div className="note" role="status">{tr("Already in your inventory: {0}. This adds to its stock.", tr.fab(f))}</div>
               ) : (
                 <>
-                  <label><span className="label">{tr("Description (English)")}</span><input className="fld" value={r.name} maxLength={60} onChange={(ev) => set(r.key, { name: ev.target.value })} /></label>
-                  <div className="grid2">
-                    <label><span className="label">{tr("Colour (English)")}</span><input className="fld" value={r.colour} maxLength={60} onChange={(ev) => set(r.key, { colour: ev.target.value })} /></label>
-                    <label><span className="label">{tr("Swatch")}</span><input className="fld" type="color" value={r.hex} onChange={(ev) => set(r.key, { hex: ev.target.value })} style={{ padding: 4 }} /></label>
-                  </div>
-                  <div className="grid2">
-                    <label><span className="label">{tr("Fabric name (Arabic, optional)")}</span><input className="fld" dir="rtl" lang="ar" value={r.nameAr} maxLength={60} onChange={(ev) => set(r.key, { nameAr: ev.target.value })} /></label>
-                    <label><span className="label">{tr("Colour (Arabic, optional)")}</span><input className="fld" dir="rtl" lang="ar" value={r.colourAr} maxLength={60} onChange={(ev) => set(r.key, { colourAr: ev.target.value })} /></label>
-                  </div>
-                  <label><span className="label">{tr("Type")}</span>
+                  <label><span className="label">{tr("Fabric type")}</span>
                     <select className="fld" value={r.type} onChange={(ev) => set(r.key, { type: ev.target.value })}>
                       <option value="">{tr("Choose a type")}</option>
                       {s.types.map((t) => <option key={t.name} value={t.name}>{tr.type(t.name)}</option>)}
                     </select>
                   </label>
+                  <div className="grid2">
+                    <label><span className="label">{tr("Colour (English)")}</span><input className="fld" value={r.colour} maxLength={60} onChange={(ev) => set(r.key, { colour: ev.target.value })} /></label>
+                    <label><span className="label">{tr("Swatch")}</span><input className="fld" type="color" value={r.hex} onChange={(ev) => set(r.key, { hex: ev.target.value })} style={{ padding: 4 }} /></label>
+                  </div>
                 </>
               )}
               <UnitPick value={r.unit} onChange={(u) => set(r.key, { unit: u, askUnit: false })} />
@@ -172,6 +164,19 @@ export function ReceiptDialog({ onClose, notify }: { onClose: () => void; notify
                   <label><span className="label"><Icon name="tag" size={13} /> {tr("Supplier price ({0} per {1})", cur, unit)}</span><input className="fld" type="number" min="0" step="0.001" inputMode="decimal" value={r.cost} onChange={(ev) => set(r.key, { cost: ev.target.value })} placeholder="0.000" /></label>
                   <label><span className="label"><Icon name="tag" size={13} /> {tr("Sale price ({0} per {1})", cur, unit)}</span><input className="fld" type="number" min="0" step="0.001" inputMode="decimal" value={r.price} onChange={(ev) => set(r.key, { price: ev.target.value })} placeholder="0.000" /></label>
                 </div>
+              )}
+              <label><span className="label"><Icon name="barcode" size={13} /> {tr("Barcode")}</span>
+                <input className="fld" dir="ltr" inputMode="numeric" value={r.barcode} maxLength={20} onChange={(ev) => set(r.key, { barcode: ev.target.value })} placeholder={tr("Empty: the website makes one")} aria-invalid={!!codeError(r)} />
+              </label>
+              {codeError(r) && !tried && <div className="err" role="alert">{codeError(r)}</div>}
+              {!f && (
+                <>
+                  <label><span className="label">{tr("Description (English)")}</span><input className="fld" value={r.name} maxLength={60} onChange={(ev) => set(r.key, { name: ev.target.value })} placeholder={r.type} /></label>
+                  <div className="grid2">
+                    <label><span className="label">{tr("Fabric name (Arabic, optional)")}</span><input className="fld" dir="rtl" lang="ar" value={r.nameAr} maxLength={60} onChange={(ev) => set(r.key, { nameAr: ev.target.value })} /></label>
+                    <label><span className="label">{tr("Colour (Arabic, optional)")}</span><input className="fld" dir="rtl" lang="ar" value={r.colourAr} maxLength={60} onChange={(ev) => set(r.key, { colourAr: ev.target.value })} /></label>
+                  </div>
+                </>
               )}
               {r.misfit && !(Number(r.cost) > 0) && <div className="err" role="alert">{tr("The numbers on this line don't add up, so one was misread. Check how much and the price against the receipt.")}</div>}
               {tried && e && <div className="err" role="alert">{e}</div>}
@@ -186,7 +191,7 @@ export function ReceiptDialog({ onClose, notify }: { onClose: () => void; notify
                 : tr("These items add up to {0}, but the receipt says {1}. Check for a missing item, a tax or a discount.", tr.money(sum, branch), tr.money(receipt.total, branch))}
           </div>
         )}
-        <button type="button" className="btn ghost sm" onClick={() => setRows([...rows, toRow({})])}><Icon name="plus" size={16} /> {tr("Add an item by hand")}</button>
+        <button type="button" className="btn ghost sm" onClick={() => setRows([...rows, { ...toRow({}), askUnit: false }])}><Icon name="plus" size={16} /> {tr("Add an item by hand")}</button>
         <div className="row2 save-row">
           {tried && (wrong > 0 || needsSupplier) && (
             <div className="err" role="alert">{needsSupplier ? tr("Add a supplier first, with the New supplier button") : tr("Items to correct before saving: {0}", wrong)}</div>

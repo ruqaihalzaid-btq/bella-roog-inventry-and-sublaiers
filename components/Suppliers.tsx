@@ -6,14 +6,16 @@ import { saveCsv, suppliersCsv } from "@/lib/csv";
 import { fillForm, readCard } from "@/lib/photoText";
 import { useStore } from "@/lib/store";
 import { PhotoReader } from "./PhotoReader";
+import { ReceiptDialog } from "./Receipt";
 import { Dialog, Icon, Swatch } from "./ui";
 import { useT } from "@/lib/i18n";
 
-export default function Suppliers({ notify }: { notify: (m: string) => void }) {
+/** `full` is the admin, who may add fabrics from a vendor's receipt. */
+export default function Suppliers({ notify, full }: { notify: (m: string) => void; full: boolean }) {
   const tr = useT();
   const { s, d } = useStore();
   const [shown, setShown] = useState<string | null>(null);
-  const [dlg, setDlg] = useState<"add" | Supplier | null>(null);
+  const [dlg, setDlg] = useState<"add" | "receipt" | Supplier | null>(null);
 
   // Fabrics under their reorder level with no open order yet.
   const needs = s.fabrics.filter((f) => f.qty < f.reorder && !s.orders.some((o) => o.fabricId === f.id && o.status === "open"));
@@ -46,6 +48,9 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
           >
             <Icon name="export" size={18} /> {tr("Export file")}
           </button>
+          {full && <button className="btn ghost" onClick={() => setDlg("receipt")}>
+            <Icon name="camera" size={18} /> {tr("Vendor receipt")}
+          </button>}
           <button className="btn" onClick={() => setDlg("add")}>
             <Icon name="plus" size={18} /> {tr("Add supplier")}
           </button>
@@ -151,7 +156,7 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
           </aside>
         )}
       </div>
-      {dlg && <SupplierForm key={dlg === "add" ? "add" : dlg.id} x={dlg === "add" ? null : dlg} onClose={() => setDlg(null)} notify={notify} />}
+      {dlg === "receipt" ? <ReceiptDialog onClose={() => setDlg(null)} notify={notify} /> : dlg && <SupplierForm key={dlg === "add" ? "add" : dlg.id} x={dlg === "add" ? null : dlg} onClose={() => setDlg(null)} notify={notify} />}
     </>
   );
 }

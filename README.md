@@ -45,7 +45,7 @@ A Next.js app (static export). Switch between **Admin** and **User 1–3** at th
 - **Backup:** on Team, the admin taps **Back up everything** once a week. It saves one .zip with all tables of
   both branches (Excel files plus `backup.json`, an exact copy) and the photos. Passwords and recovery codes are
   never in it. `supabase/restore.sql` puts back missing rows from `backup.json` without changing existing ones.
-- **Read receipt:** on Inventory, the admin photographs a supplier's receipt (English or Arabic). It fills in each
+- **Vendor receipt:** on Inventory or Suppliers, the admin photographs a supplier's receipt (English or Arabic). It fills in each
   fabric's barcode, description, colour, metres or yards and supplier price, checks quantity × price against the
   printed amounts, and shows everything for checking before saving. A supplier's valid barcode is kept; a fabric whose
   barcode is already in the branch gets more stock instead of a second entry.

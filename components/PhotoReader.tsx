@@ -7,7 +7,7 @@ import { Icon } from "./ui";
 
 const T = {
   en: {
-    again: "Try another photo", loading: "Getting the photo reader ready…", reading: "Reading the photo…",
+    again: "Try another photo", take: "Open the camera", choose: "Choose a saved photo", loading: "Getting the photo reader ready…", reading: "Reading the photo…",
     filled: (x: string) => `Filled in: ${x}. Check it before saving.`,
     none: "Couldn't find these details in the photo. Try closer, in good light, with the text straight, or type them.",
     badPhoto: "This photo can't be opened. Try a JPG or PNG.",
@@ -15,7 +15,7 @@ const T = {
     text: "Show the text it read", alt: "Your photo", sep: ", ",
   },
   ar: {
-    again: "تجربة صورة أخرى", loading: "جارٍ تجهيز قارئ الصور…", reading: "جارٍ قراءة الصورة…",
+    again: "تجربة صورة أخرى", take: "فتح الكاميرا", choose: "اختيار صورة محفوظة", loading: "جارٍ تجهيز قارئ الصور…", reading: "جارٍ قراءة الصورة…",
     filled: (x: string) => `تمت تعبئة: ${x}. راجعيها قبل الإرسال.`,
     none: "لم نجد هذه التفاصيل في الصورة. قرّبي الكاميرا في إضاءة جيدة والنص مستقيم، أو اكتبيها.",
     badPhoto: "تعذّر فتح الصورة. جرّبي صورة JPG أو PNG.",
@@ -44,6 +44,7 @@ export function PhotoReader({ what, hint, onLines, missing, rows, lang = "en" }:
 }) {
   const t = T[lang];
   const input = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
   const alive = useRef(true);
   const [st, setSt] = useState<State>({ at: "idle" });
   const [photo, setPhoto] = useState("");
@@ -67,22 +68,42 @@ export function PhotoReader({ what, hint, onLines, missing, rows, lang = "en" }:
 
   const extra = st.at === "done" ? missing?.(st.found) : "";
   return (
-    <div className="photo">
+    <div className={rows ? "photo big" : "photo"}>
+      {rows && (
+        <button type="button" className="btn" disabled={st.at === "busy"} onClick={() => camera.current?.click()}>
+          <Icon name="camera" size={18} /> {t.take}
+        </button>
+      )}
       <button type="button" className="btn ghost" disabled={st.at === "busy"} onClick={() => input.current?.click()}>
-        <Icon name="camera" size={18} /> {st.at === "idle" || st.at === "busy" ? what : t.again}
+        <Icon name="camera" size={18} /> {rows ? t.choose : st.at === "idle" || st.at === "busy" ? what : t.again}
       </button>
       <input
         ref={input}
         type="file"
         accept="image/*"
         hidden
-        aria-label={what}
+        aria-label={rows ? t.choose : what}
         onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = ""; // the same photo can be chosen again
           if (file) read(file);
         }}
       />
+      {rows && (
+        <input
+          ref={camera}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          hidden
+          aria-label={what}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) read(file);
+          }}
+        />
+      )}
       {st.at === "idle" ? <p className="hint">{hint}</p> : (
         <div className="photo-row">
           {st.at !== "error" && photo && <img src={photo} alt={t.alt} />}
