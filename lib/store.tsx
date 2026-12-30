@@ -311,7 +311,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!supabase || !userId) {
       if (isShared) {
-        dispatch({ type: "load", state: { ...empty, lang: s.lang } });
+        // Everything but the language: this runs before the remembered language is in place.
+        const { lang: _, ...blank } = empty;
+        dispatch({ type: "load", state: blank });
         setLoaded(false);
       }
       return;
