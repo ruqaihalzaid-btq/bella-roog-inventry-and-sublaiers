@@ -230,6 +230,8 @@ table.inv { width: 100%; border-collapse: collapse; }
 .dialog select.fld { appearance: auto; }
 /* The save buttons stay in view while the form scrolls. */
 .save-row { position: sticky; bottom: -22px; z-index: 2; margin: 0 -22px; padding: 12px 22px calc(12px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); }
+.save-row .unsaved { grid-column: 1 / -1; font-size: 13px; font-weight: 600; }
+.seg.small button { font-size: 13px; padding: 0 4px; }
 .save-row .err { grid-column: 1 / -1; margin: 0; }
 
 @media (max-width: 1100px) {

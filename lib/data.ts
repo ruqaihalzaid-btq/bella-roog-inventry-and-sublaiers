@@ -41,7 +41,7 @@ export const BRANCH_IDS: Branch[] = ["kw", "bh"];
 /** "KD 12.500" (or "12.500 د.ك" in Arabic). */
 export function fmtMoney(n: number, b: Branch, lang: "en" | "ar" = "en"): string {
   const v = (Math.round(n * 1000) / 1000).toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
-  return lang === "ar" ? `${v} ${BRANCHES[b].curAr}` : `${BRANCHES[b].cur} ${v}`;
+  return lang === "ar" ? `${n < 0 ? "\u200e" : ""}${v} ${BRANCHES[b].curAr}` : `${BRANCHES[b].cur} ${v}`;
 }
 
 /** Checks a money amount typed in a form; returns an error message or "". */
@@ -75,7 +75,17 @@ export type Fabric = {
   photo: string;
 };
 
-export type Sale = { id: string; branch: Branch; amount: number; note: string; by: string; at: number };
+/**
+ * Money taken or given back. A refund's amount is below 0. An exchange's is what the customer paid
+ * on top (above 0), was given back (below 0), or 0. So adding them all up is always right.
+ */
+export type SaleKind = "sale" | "refund" | "exchange";
+/** A refund or exchange, with the fabric that came back and the fabric taken instead, if any. */
+export type Return = {
+  kind: "refund" | "exchange"; branch: Branch; amount: number; note: string; by: string;
+  back: { fabricId: string; qty: number } | null; next: { fabricId: string; qty: number } | null;
+};
+export type Sale = { id: string; kind: SaleKind; branch: Branch; amount: number; note: string; by: string; at: number };
 
 export type Supplier = {
   id: string;
@@ -217,11 +227,11 @@ export function seedRequests(now: number): FabricRequest[] {
 }
 export function seedSales(now: number): Sale[] {
   return [
-    { id: "x1", branch: "kw", amount: 45.25, note: "Invoice 1042", by: "u1", at: now - 1 * hour },
-    { id: "x2", branch: "kw", amount: 120, note: "", by: "u2", at: now - 5 * hour },
-    { id: "x3", branch: "bh", amount: 38.5, note: "Invoice B-201", by: "u3", at: now - 2 * hour },
-    { id: "x4", branch: "kw", amount: 76.5, note: "", by: "u1", at: now - 28 * hour },
-    { id: "x5", branch: "bh", amount: 64, note: "", by: "u3", at: now - 30 * hour },
+    { id: "x1", kind: "sale", branch: "kw", amount: 45.25, note: "Invoice 1042", by: "u1", at: now - 1 * hour },
+    { id: "x2", kind: "sale", branch: "kw", amount: 120, note: "", by: "u2", at: now - 5 * hour },
+    { id: "x3", kind: "sale", branch: "bh", amount: 38.5, note: "Invoice B-201", by: "u3", at: now - 2 * hour },
+    { id: "x4", kind: "sale", branch: "kw", amount: 76.5, note: "", by: "u1", at: now - 28 * hour },
+    { id: "x5", kind: "sale", branch: "bh", amount: 64, note: "", by: "u3", at: now - 30 * hour },
   ];
 }
 export function seedOrders(now: number): Order[] {
@@ -231,6 +241,7 @@ export function seedOrders(now: number): Order[] {
 /** What each role can do: admin, sub-admin (in their own branch), input user. */
 export const PERMISSIONS: [string, boolean, boolean, boolean][] = [
   ["Record sales in their own branch (KD or BD)", true, true, true],
+  ["Record refunds and exchanges (stock changes once approved)", true, true, true],
   ["See sale prices", true, true, true],
   ["See supplier prices, stock value and sales totals", true, false, false],
   ["Switch between Kuwait and Bahrain", true, false, false],

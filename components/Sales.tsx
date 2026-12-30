@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { BRANCHES, BRANCH_IDS, checkMoney, fmtMoney, fmtWhen, type Branch, type Sale } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { Dialog, Icon } from "./ui";
+import { ReturnForm, saleTitle } from "./Return";
 import { useT } from "@/lib/i18n";
 
 const startOfDay = (t: number) => new Date(new Date(t).setHours(0, 0, 0, 0)).getTime();
@@ -18,6 +19,7 @@ export default function Sales({ notify }: { notify: (m: string) => void }) {
   const { all, branch, d } = useStore();
   const [now, setNow] = useState(() => Date.now());
   const [adding, setAdding] = useState(false);
+  const [returning, setReturning] = useState(false);
   const [removing, setRemoving] = useState("");
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 60000);
@@ -33,7 +35,7 @@ export default function Sales({ notify }: { notify: (m: string) => void }) {
       today: sum(xs.filter((x) => x.at >= today)),
       month: sum(xs.filter((x) => x.at >= month)),
       last: sum(xs.filter((x) => x.at >= lastMonth && x.at < month)),
-      count: xs.filter((x) => x.at >= today).length,
+      count: xs.filter((x) => x.at >= today && (x.kind ?? "sale") === "sale").length,
     };
   };
   const list = all.sales.filter((x) => x.branch === branch).sort((a, b) => b.at - a.at).slice(0, 30);
@@ -48,9 +50,14 @@ export default function Sales({ notify }: { notify: (m: string) => void }) {
           <h1>{tr("Sales")}</h1>
           <div className="ar">{tr.other("Sales")}</div>
         </div>
-        <button className="btn" onClick={() => setAdding(true)}>
-          <Icon name="plus" size={18} /> {tr("Record sale")} · {B.flag} {tr.cur(branch)}
-        </button>
+        <div className="acts">
+          <button className="btn ghost" onClick={() => setReturning(true)}>
+            <Icon name="swap" size={18} /> {tr("Refund or exchange")}
+          </button>
+          <button className="btn" onClick={() => setAdding(true)}>
+            <Icon name="plus" size={18} /> {tr("Record sale")} · {B.flag} {tr.cur(branch)}
+          </button>
+        </div>
       </header>
 
       <section className="tiles two" aria-label={tr("Sales totals")}>
@@ -77,9 +84,9 @@ export default function Sales({ notify }: { notify: (m: string) => void }) {
         {list.length === 0 && <div className="empty">{tr("No sales recorded in {0} yet.", tr.branch(branch))}</div>}
         {list.map((x) => (
           <div className="list-row" key={x.id}>
-            <span className="sale-ic" aria-hidden="true"><Icon name="sales" size={18} /></span>
+            <span className="sale-ic" aria-hidden="true"><Icon name={(x.kind ?? "sale") === "sale" ? "sales" : "swap"} size={18} /></span>
             <div className="what">
-              <b>{tr.money(x.amount, x.branch)}</b>
+              <b>{saleTitle(tr, x)}</b>
               <span>
                 {who(x.by)} · {tr.when(x.at, now)}
                 {x.note ? ` · ${x.note}` : ""}
@@ -91,7 +98,7 @@ export default function Sales({ notify }: { notify: (m: string) => void }) {
                 if (removing !== x.id) return setRemoving(x.id);
                 d({ type: "deleteSale", id: x.id });
                 setRemoving("");
-                notify(tr("Sale removed"));
+                notify((x.kind ?? "sale") === "sale" ? tr("Sale removed") : tr("Removed. The fabric stock stays as it is."));
               }}
             >
               {removing === x.id ? tr("Tap again to remove") : tr("Remove")}
@@ -100,6 +107,11 @@ export default function Sales({ notify }: { notify: (m: string) => void }) {
         ))}
       </section>
 
+      {returning && (
+        <Dialog title={tr("Refund or exchange · {0}", `${B.flag} ${tr.branch(branch)}`)} onClose={() => setReturning(false)}>
+          <ReturnForm branch={branch} by={all.userId} approved notify={notify} onDone={() => setReturning(false)} onCancel={() => setReturning(false)} />
+        </Dialog>
+      )}
       {adding && <AddSale onClose={() => setAdding(false)} notify={notify} />}
     </>
   );

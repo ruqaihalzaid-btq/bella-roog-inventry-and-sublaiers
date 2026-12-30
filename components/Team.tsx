@@ -6,6 +6,7 @@ import { useStore } from "@/lib/store";
 import Backup from "./Backup";
 import { remote } from "@/lib/remote";
 import { Dialog, Icon, Swatch } from "./ui";
+import { noteText } from "./Return";
 import { useT } from "@/lib/i18n";
 
 /** For the admin, and for a sub-admin (their branch: entries, staff passwords and backup). */
@@ -179,7 +180,7 @@ export default function Team({ notify, me }: { notify: (m: string) => void; me: 
           </b>
           <span>
             {f ? `${BRANCHES[f.branch].flag} ` : ""}{who?.name} · {tr.when(e.at, now)}
-            {e.note ? ` · ${e.note}` : ""}
+            {e.note ? ` · ${noteText(tr, e.note)}` : ""}
           </span>
         </div>
         <span className={e.kind === "received" ? "pill dark" : "pill"}>{e.kind === "used" ? tr("Used") : tr("Received")}</span>

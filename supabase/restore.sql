@@ -20,7 +20,7 @@ begin
     where exists (select 1 from public.fabrics f where f.id = o.fabric_id) on conflict do nothing;
   insert into public.fabric_requests select r.* from jsonb_populate_recordset(null::public.fabric_requests, t -> 'fabric_requests') r
     where exists (select 1 from public.profiles p where p.id = r."by") and (r.fabric_id is null or exists (select 1 from public.fabrics f where f.id = r.fabric_id)) on conflict do nothing;
-  insert into public.sales select s.* from jsonb_populate_recordset(null::public.sales, t -> 'sales') s
+  insert into public.sales select s.* from jsonb_populate_recordset(jsonb_populate_record(null::public.sales, '{"kind": "sale"}'), t -> 'sales') s
     where exists (select 1 from public.profiles p where p.id = s."by") on conflict do nothing;
   -- New fabrics must not be given a barcode that a restored fabric already has.
   perform setval('public.fabric_barcode_seq', greatest(

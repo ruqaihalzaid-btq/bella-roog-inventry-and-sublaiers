@@ -9,6 +9,8 @@ import { useStore } from "@/lib/store";
 import { Icon, Price, Swatch } from "./ui";
 import { barcode13 } from "@/lib/barcode";
 import { ScanField } from "./Barcode";
+import { ReturnForm, noteText, saleTitle } from "./Return";
+import { useT } from "@/lib/i18n";
 import { FabricPic } from "./FabricPhoto";
 import { PhotoReader } from "./PhotoReader";
 import { fillForm, labelForm, readLabel } from "@/lib/photoText";
@@ -100,6 +102,8 @@ export default function Entry({ me, notify }: { me: Person; notify: (m: string) 
   const { s, d } = useStore();
   const lang = s.lang;
   const t = T[lang] as Tx;
+  const tr = useT();
+  const [saleKind, setSaleKind] = useState<"sale" | "return">("sale");
   const [tab, setTab] = useState<Tab>("record");
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -154,7 +158,14 @@ export default function Entry({ me, notify }: { me: Person; notify: (m: string) 
       </div>
 
       {tab === "record" && <Record me={me} t={t} unit={unit} label={label} notify={notify} />}
-      {tab === "sale" && <SaleForm me={me} t={t} lang={lang} notify={notify} />}
+      {tab === "sale" && (
+        <div className="seg" role="group" aria-label={t.tabSale}>
+          <button type="button" aria-pressed={saleKind === "sale"} onClick={() => setSaleKind("sale")}>{t.tabSale}</button>
+          <button type="button" aria-pressed={saleKind === "return"} onClick={() => setSaleKind("return")}>{tr("Refund or exchange")}</button>
+        </div>
+      )}
+      {tab === "sale" && saleKind === "return" && <ReturnForm branch={me.branch} by={me.id} approved={false} notify={notify} />}
+      {tab === "sale" && saleKind === "sale" && <SaleForm me={me} t={t} lang={lang} notify={notify} />}
       {tab === "add" && <FabricForm key="add" kind="add" me={me} t={t} lang={lang} notify={notify} onDone={() => setTab("record")} />}
       {tab === "edit" && <EditFabric me={me} t={t} lang={lang} unit={unit} label={label} notify={notify} onDone={() => setTab("record")} />}
 
@@ -165,9 +176,9 @@ export default function Entry({ me, notify }: { me: Person; notify: (m: string) 
           if (sale) {
             return (
               <div key={key} className="pick" style={{ cursor: "default" }}>
-                <span className="sale-ic" aria-hidden="true"><Icon name="sales" size={16} /></span>
+                <span className="sale-ic" aria-hidden="true"><Icon name={(sale.kind ?? "sale") === "sale" ? "sales" : "swap"} size={16} /></span>
                 <span className="nm">
-                  <b>{t.saleItem} · {fmtMoney(sale.amount, sale.branch, lang)}</b>
+                  <b>{(sale.kind ?? "sale") === "sale" ? `${t.saleItem} · ${fmtMoney(sale.amount, sale.branch, lang)}` : saleTitle(tr, sale)}</b>
                   <span>{fmtWhen(sale.at, now, lang)}{sale.note ? ` · ${sale.note}` : ""}</span>
                 </span>
               </div>
@@ -181,7 +192,7 @@ export default function Entry({ me, notify }: { me: Person; notify: (m: string) 
                 <Swatch hex={x?.hex ?? "#ccc"} small />
                 <span className="nm">
                   <b>{e.kind === "used" ? t.used : t.received} · {l.a} · {fmtQty(e.qty)} {x ? unit(x.unit) : ""}</b>
-                  <span>{fmtWhen(e.at, now, lang)}{e.note ? ` · ${e.note}` : ""}</span>
+                  <span>{fmtWhen(e.at, now, lang)}{e.note ? ` · ${noteText(tr, e.note)}` : ""}</span>
                 </span>
                 {statusPill(e.status)}
               </div>

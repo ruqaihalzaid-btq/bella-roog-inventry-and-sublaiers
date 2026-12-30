@@ -1,4 +1,4 @@
-import { type Branch, type Entry, type Fabric, type FabricDetails, type FabricFields, type FabricRequest, type FabricType, type Order, type Person, type Sale, type Supplier, type SupplierFields, type TypeRow } from "./data";
+import { type Branch, type Entry, type Fabric, type FabricDetails, type FabricFields, type FabricRequest, type FabricType, type Order, type Person, type Return, type Sale, type Supplier, type SupplierFields, type TypeRow } from "./data";
 import { TABLES, type Table, type Tables } from "./backup";
 import { photoBlob } from "./photo";
 import { phoneFromLogin, showPhone } from "./phone";
@@ -40,7 +40,7 @@ const toRequest = (r: Row): FabricRequest => ({
   data: fromDbData((r.data ?? {}) as Row), by: String(r.by), at: time(r.at), status: r.status as FabricRequest["status"],
 });
 const toSale = (r: Row): Sale => ({
-  id: String(r.id), branch: branchOf(r.branch), amount: num(r.amount), note: String(r.note ?? ""), by: String(r.by), at: time(r.at),
+  id: String(r.id), kind: r.kind === "refund" || r.kind === "exchange" ? r.kind : "sale", branch: branchOf(r.branch), amount: num(r.amount), note: String(r.note ?? ""), by: String(r.by), at: time(r.at),
 });
 const toOrder = (r: Row): Order => ({
   id: String(r.id), fabricId: String(r.fabric_id), qty: num(r.qty), at: time(r.at), status: r.status === "received" ? "received" : "open",
@@ -172,6 +172,10 @@ export const remote = {
     if (photo !== undefined) await savePhoto(id, photo);
   },
   addSale: async (branch: Branch, amount: number, note: string) => check(await db().from("sales").insert({ branch, amount, note })),
+  addReturn: async (x: Return) => check(await db().rpc("record_return", {
+    what: x.kind, shop: x.branch, money: x.amount, remark: x.note,
+    back_fabric: x.back?.fabricId ?? null, back_qty: x.back?.qty ?? null, new_fabric: x.next?.fabricId ?? null, new_qty: x.next?.qty ?? null,
+  })),
   deleteSale: async (id: string) => check(await db().from("sales").delete().eq("id", id)),
   setPersonBranch: async (id: string, branch: Branch) => check(await db().from("profiles").update({ branch }).eq("id", id)),
   manageFabric: async (id: string, reorder: number, supplierId: string, photo?: string) => {

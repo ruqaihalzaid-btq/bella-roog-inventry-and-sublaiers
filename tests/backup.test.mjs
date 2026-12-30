@@ -34,6 +34,6 @@ test("the Excel files read well, and formulas can't run", () => {
   const get = (n) => new TextDecoder("utf-8", { ignoreBOM: true }).decode(backupFiles(T, new Date()).find((f) => f.name === n).data);
   assert.ok(get("fabrics.csv").startsWith("\ufeff"));
   assert.ok(get("fabrics.csv").includes(`'=Organza,Blush,أورجانزا,,Silk,30,yd,5,BHD,8.5,4.125,"Al Noor, Textiles",photos/${id}.jpg`));
-  assert.ok(get("sales.csv").includes("2026-12-30T09:00:00Z,Bahrain,BHD,28.5,Invoice 7,Sara"));
+  assert.ok(get("sales.csv").includes("2026-12-30T09:00:00Z,Bahrain,sale,BHD,28.5,Invoice 7,Sara"));
   assert.ok(get("entries.csv").includes("used,'=Organza · Blush,2,yd,,Sara,approved"));
 });

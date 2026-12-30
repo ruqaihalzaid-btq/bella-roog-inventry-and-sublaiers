@@ -37,6 +37,7 @@ export function ReceiptDialog({ onClose, notify }: { onClose: () => void; notify
   const [newSupplier, setNewSupplier] = useState(false);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   // A supplier added from here is chosen as soon as it is saved.
   const added = useRef<{ name: string; before: Set<string> } | null>(null);
   useEffect(() => {
@@ -77,7 +78,13 @@ export function ReceiptDialog({ onClose, notify }: { onClose: () => void; notify
 
   const save = async () => {
     setTried(true);
-    if (busy || !rows.length || wrong || needsSupplier) return;
+    setLeaving(false);
+    if (busy || !rows.length) return;
+    if (wrong || needsSupplier) {
+      // The line by the buttons says it isn't saved; go to the first thing that needs something.
+      setTimeout(() => document.querySelector(needsSupplier ? ".dialog select" : ".item:has(> .err)")?.scrollIntoView({ block: "start" }), 50);
+      return;
+    }
     setBusy(true);
     let n = 0;
     for (const r of rows) {
@@ -140,6 +147,7 @@ export function ReceiptDialog({ onClose, notify }: { onClose: () => void; notify
           return (
             <fieldset key={r.key} className="item">
               <legend>{tr("Item {0}", i + 1)}</legend>
+              {tried && e && <div className="err" role="alert">{e}</div>}
               {f ? (
                 <div className="note" role="status">{tr("Already in your inventory: {0}. This adds to its stock.", tr.fab(f))}</div>
               ) : (
@@ -179,7 +187,6 @@ export function ReceiptDialog({ onClose, notify }: { onClose: () => void; notify
                 </>
               )}
               {r.misfit && !(Number(r.cost) > 0) && <div className="err" role="alert">{tr("The numbers on this line don't add up, so one was misread. Check how much and the price against the receipt.")}</div>}
-              {tried && e && <div className="err" role="alert">{e}</div>}
               <button type="button" className="btn ghost sm" onClick={() => setRows(rows.filter((x) => x.key !== r.key))}><Icon name="trash" size={15} /> {tr("Leave this item out")}</button>
             </fieldset>
           );
@@ -194,9 +201,10 @@ export function ReceiptDialog({ onClose, notify }: { onClose: () => void; notify
         <button type="button" className="btn ghost sm" onClick={() => setRows([...rows, { ...toRow({}), askUnit: false }])}><Icon name="plus" size={16} /> {tr("Add an item by hand")}</button>
         <div className="row2 save-row">
           {tried && (wrong > 0 || needsSupplier) && (
-            <div className="err" role="alert">{needsSupplier ? tr("Add a supplier first, with the New supplier button") : tr("Items to correct before saving: {0}", wrong)}</div>
+            <div className="err" role="alert">{needsSupplier ? tr("Not saved yet. Add a supplier first.") : tr("Not saved yet. Items to correct: {0}", wrong)}</div>
           )}
-          <button type="button" className="btn ghost" onClick={onClose}>{tr("Cancel")}</button>
+          {rows.length > 0 && !(tried && (wrong > 0 || needsSupplier)) && <div className="unsaved">{leaving ? tr("These items are not saved. Tap Leave to close anyway.") : tr("Not saved yet. When everything is right, tap Save items.")}</div>}
+          <button type="button" className={leaving ? "btn red" : "btn ghost"} onClick={() => (rows.length && !leaving ? setLeaving(true) : onClose())}>{leaving ? tr("Leave") : tr("Cancel")}</button>
           <button className="btn" disabled={busy || !rows.length}>{busy ? tr("Saving…") : tr("Save items ({0})", rows.length)}</button>
         </div>
       </form>

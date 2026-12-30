@@ -45,8 +45,8 @@ export function backupFiles(t: Tables, at: Date, branch = ""): File[] {
       ...t.suppliers.map((x) => [s(x.id), s(x.name), s(x.contact), s(x.phone), s(x.email), s(x.place), s(x.lead_time), s(x.min_order)]),
     ])),
     text("sales.csv", toCsv([
-      ["date", "branch", "currency", "amount", "note", "recorded_by"],
-      ...t.sales.map((x) => [s(x.at), place(x.branch), cur(x.branch), s(x.amount), s(x.note), people.get(x.by) ?? ""]),
+      ["date", "branch", "sale_refund_or_exchange", "currency", "amount", "note", "recorded_by"],
+      ...t.sales.map((x) => [s(x.at), place(x.branch), s(x.kind) || "sale", cur(x.branch), s(x.amount), s(x.note), people.get(x.by) ?? ""]),
     ])),
     text("entries.csv", toCsv([
       ["date", "used_or_received", "fabric", "amount", "unit", "note", "recorded_by", "status"],

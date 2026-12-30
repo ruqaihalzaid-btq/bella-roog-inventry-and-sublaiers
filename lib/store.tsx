@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer,
 import type { Session } from "@supabase/supabase-js";
 import {
   FABRICS, FABRIC_TYPES, PEOPLE, REQUEST_FIELDS, SUPPLIERS, checkFields, checkMoney, checkSupplier, checkType, seedEntries, seedOrders, seedRequests, seedSales, unitFor,
-  type Branch, type Entry, type Fabric, type FabricDetails, type FabricFields, type FabricRequest, type Order, type Person, type Sale, type Supplier, type SupplierFields, type TypeRow,
+  type Branch, type Entry, type Fabric, type FabricDetails, type FabricFields, type FabricRequest, type Order, type Person, type Return, type Sale, type Supplier, type SupplierFields, type TypeRow,
 } from "./data";
 import { fetchAll, remote } from "./remote";
 import { barcode13, nextBarcode } from "./barcode";
@@ -33,7 +33,8 @@ export type Action =
   | { type: "setRole"; id: string; role: Person["role"] }
   | { type: "requestFabric"; kind: "add" | "edit"; fabricId: string | null; data: Partial<FabricFields>; by: string }
   | { type: "reviewRequest"; id: string; ok: boolean; supplierId?: string; reorder?: number }
-  | { type: "addSale"; sale: Omit<Sale, "id" | "at"> }
+  | { type: "addSale"; sale: Omit<Sale, "id" | "at" | "kind"> }
+  | { type: "addReturn"; ret: Return; approved: boolean }
   | { type: "deleteSale"; id: string }
   | { type: "viewBranch"; branch: Branch }
   | { type: "setPersonBranch"; id: string; branch: Branch }
@@ -141,7 +142,17 @@ function reducer(s: State, a: Action): State {
     }
     case "addSale":
       if (checkMoney(a.sale.amount)) return s;
-      return { ...s, sales: [{ ...a.sale, amount: Math.round(a.sale.amount * 1000) / 1000, id: uid(), at: Date.now() }, ...s.sales] };
+      return { ...s, sales: [{ ...a.sale, kind: "sale", amount: Math.round(a.sale.amount * 1000) / 1000, id: uid(), at: Date.now() }, ...s.sales] };
+    case "addReturn": {
+      const { back, next, ...sale } = a.ret;
+      const now = Date.now();
+      const word = sale.kind === "refund" ? "Refund" : "Exchange";
+      const entry = (kind: Entry["kind"], x: { fabricId: string; qty: number }): Entry =>
+        ({ id: uid(), kind, ...x, note: sale.note ? `${word} · ${sale.note}` : word, by: sale.by, at: now, status: a.approved ? "approved" : "waiting" });
+      const entries = [...(back ? [entry("received", back)] : []), ...(next ? [entry("used", next)] : [])];
+      const fabrics = a.approved ? entries.reduce((fs, e) => addQty(fs, e.fabricId, e.kind === "used" ? -e.qty : e.qty), s.fabrics) : s.fabrics;
+      return { ...s, fabrics, entries: [...entries, ...s.entries], sales: [{ ...sale, amount: Math.round(sale.amount * 1000) / 1000, id: uid(), at: now }, ...s.sales] };
+    }
     case "deleteSale":
       return { ...s, sales: s.sales.filter((x) => x.id !== a.id) };
     case "viewBranch":
@@ -206,6 +217,8 @@ async function runRemote(a: Action) {
       if (err) throw new Error(err);
       return remote.addSale(a.sale.branch, a.sale.amount, a.sale.note);
     }
+    case "addReturn":
+      return remote.addReturn(a.ret);
     case "deleteSale":
       return remote.deleteSale(a.id);
     case "setPersonBranch":

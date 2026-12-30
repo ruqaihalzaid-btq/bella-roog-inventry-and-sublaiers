@@ -386,6 +386,47 @@ test("a supplier's own barcode is kept, once in each branch, and only the admin 
   assert.ok(six > last && six <= last + 3, "a refused insert may skip a number");
 });
 
+test("refunds and exchanges change the money and the stock together", async () => {
+  const call = (who, ...a) => as(who, "select record_return($1, $2, $3, $4, $5, $6, $7, $8)", [...a, ...Array(8 - a.length).fill(null)]);
+  const add = "insert into fabrics (branch, name, colour, type, qty) values ($1, 'Return', $2, 'Silk', $3)";
+  await as("admin", add, ["kw", "Back", 10]); await as("admin", add, ["kw", "Next", 5]); await as("admin", add, ["bh", "Other", 5]);
+  const [back, next, other] = [await fabric("Back"), await fabric("Next"), await fabric("Other")];
+  const qty = async (c) => Number((await fabric(c)).qty);
+  const count = async () => (await rows(null, "select (select count(*) from sales)::int as s, (select count(*) from entries)::int as e"))[0];
+
+  // The admin: straight away.
+  await call("admin", "refund", "kw", -9.5, "Invoice 7", back.id, 2);
+  assert.equal(await qty("Back"), 12);
+  await call("admin", "exchange", "kw", 3, "", back.id, 1, next.id, 2);
+  assert.deepEqual([await qty("Back"), await qty("Next")], [13, 3]);
+  await call("admin", "exchange", "kw", 0, "A dress for another size");
+  assert.deepEqual((await rows(null, "select kind, amount::text, note from sales where kind <> 'sale' order by at")).map((r) => [r.kind, r.amount, r.note]),
+    [["refund", "-9.500", "Invoice 7"], ["exchange", "3.000", ""], ["exchange", "0.000", "A dress for another size"]]);
+
+  // Anything wrong leaves everything as it was.
+  const before = await count();
+  await fails("admin", "select record_return('exchange', 'kw', 1, '', $1, 1, $2, 99)", [back.id, next.id], /not enough/);
+  await fails("admin", "select record_return('refund', 'kw', 5)", [], /check constraint/);
+  await fails("admin", "select record_return('refund', 'kw', -5, '', $1, 0)", [back.id], /above 0/);
+  await fails("admin", "select record_return('refund', 'kw', -5, '', $1, 1)", [other.id], /not in this branch/);
+  assert.deepEqual(await count(), before);
+  assert.deepEqual([await qty("Back"), await qty("Next")], [13, 3]);
+
+  // Staff: the money counts, the stock waits for approval, and only in their own branch.
+  await call("u1", "refund", "kw", -4, "Staff refund", back.id, 1);
+  assert.equal(await qty("Back"), 13, "not before it is approved");
+  const [e] = await rows(null, "select id, status, note from entries where note = 'Refund · Staff refund'");
+  assert.equal(e.status, "waiting");
+  await as("admin", "select review_entry($1, true)", [e.id]);
+  assert.equal(await qty("Back"), 14);
+  await fails("u1", "select record_return('refund', 'bh', -4)", [], /another branch/);
+  await fails("stranger", "select record_return('refund', 'kw', -4)", [], /access/);
+  await fails("anon", "select record_return('refund', 'kw', -4)", [], /permission denied/);
+  await fails("u1", "insert into sales (kind, branch, amount) values ('refund', 'kw', -5)", [], /row-level security/);
+  await as("admin", "delete from sales where kind <> 'sale'");
+  await as("admin", "delete from fabrics where name = 'Return'");
+});
+
 test("only the admin sees and changes suppliers and their contacts", async () => {
   assert.equal((await rows("admin", "select * from suppliers")).length, 4, "running the schema twice adds them once");
   await as("admin", "insert into suppliers (name, contact, phone, email) values ('Al Noor', 'Sara', '+965 5000 1234', 'info@alnoor.example')");
@@ -517,8 +558,9 @@ test("a backup puts back everything that was deleted, and changes nothing else",
   const before = await snapshot();
   for (const t of ["fabrics", "suppliers", "sales", "entries", "orders", "fabric_costs"]) assert.ok(before[t].length, `${t} has something to lose`);
   const sql = readFileSync(new URL("../supabase/restore.sql", import.meta.url), "utf8")
-    .replace("PASTE_BACKUP_JSON_HERE$backup$", () => JSON.stringify({ tables: before }) + "$backup$");
+    .replace("PASTE_BACKUP_JSON_HERE$backup$", () => JSON.stringify({ tables: { ...before, sales: before.sales.map(({ kind, ...old }) => old) } }) + "$backup$");
 
+  // Backups made before refunds existed don't say what kind a sale is.
   await db.exec("delete from sales; delete from fabrics; delete from suppliers; delete from fabric_types;");
   await db.exec("select setval('fabric_barcode_seq', 1)");
   await db.exec(sql);

@@ -190,6 +190,13 @@ create table if not exists public.sales (
   at timestamptz not null default now()
 );
 
+-- Refunds (below 0) and exchanges (what the customer paid on top, or was given back) are kept with the sales,
+-- so adding up the amounts is always right.
+alter table public.sales add column if not exists kind text not null default 'sale' check (kind in ('sale', 'refund', 'exchange'));
+alter table public.sales drop constraint if exists sales_amount_check;
+alter table public.sales add constraint sales_amount_check check (
+  abs(amount) <= 1000000 and case kind when 'sale' then amount > 0 when 'refund' then amount < 0 else true end);
+
 -- Role helpers -------------------------------------------------------------------
 create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = public as $$
@@ -318,7 +325,7 @@ create policy "own sales or admin sees all" on public.sales
   for select using (by = auth.uid() or public.is_admin());
 drop policy if exists "members record sales in their branch" on public.sales;
 create policy "members record sales in their branch" on public.sales
-  for insert with check (by = auth.uid() and (public.is_admin() or (public.is_member() and branch = public.my_branch())));
+  for insert with check (kind = 'sale' and by = auth.uid() and (public.is_admin() or (public.is_member() and branch = public.my_branch())));
 drop policy if exists "admin removes sales" on public.sales;
 create policy "admin removes sales" on public.sales
   for delete using (public.is_admin());
@@ -391,6 +398,46 @@ begin
   end if;
 end;
 $$;
+
+-- A refund or exchange, in one step: the money, the fabric that came back and the fabric taken instead.
+-- The admin's stock changes count straight away; everyone else's wait for approval like any entry.
+create or replace function public.record_return(
+  what text, shop text, money numeric, remark text default '',
+  back_fabric uuid default null, back_qty numeric default null, new_fabric uuid default null, new_qty numeric default null
+) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  st text := case when is_admin() then 'approved' else 'waiting' end;
+  msg text := case what when 'refund' then 'Refund' else 'Exchange' end
+    || case when coalesce(btrim(remark), '') = '' then '' else ' · ' || left(btrim(remark), 120) end;
+  left_now numeric;
+begin
+  if not is_member() then raise exception 'You need access first'; end if;
+  if what is null or what not in ('refund', 'exchange') then raise exception 'Choose refund or exchange'; end if;
+  if shop is null or shop not in ('kw', 'bh') or (not is_admin() and shop <> my_branch()) then raise exception 'That is another branch'; end if;
+  if what = 'refund' and new_fabric is not null then raise exception 'A refund has no new fabric'; end if;
+  if (back_fabric is not null and not coalesce(back_qty > 0, false)) or (new_fabric is not null and not coalesce(new_qty > 0, false)) then
+    raise exception 'Amount must be above 0';
+  end if;
+  if exists (select 1 from unnest(array[back_fabric, new_fabric]) x where x is not null and not exists (select 1 from fabrics f where f.id = x and f.branch = shop)) then
+    raise exception 'That fabric is not in this branch';
+  end if;
+
+  insert into sales (kind, branch, amount, note, by) values (what, shop, money, left(btrim(coalesce(remark, '')), 120), auth.uid());
+  if back_fabric is not null then
+    insert into entries (kind, fabric_id, qty, note, by, status) values ('received', back_fabric, back_qty, msg, auth.uid(), st);
+    if st = 'approved' then update fabrics set qty = qty + back_qty where id = back_fabric; end if;
+  end if;
+  if new_fabric is not null then
+    select qty into left_now from fabrics where id = new_fabric for update;
+    if left_now < new_qty then raise exception 'There is not enough of that fabric in stock'; end if;
+    insert into entries (kind, fabric_id, qty, note, by, status) values ('used', new_fabric, new_qty, msg, auth.uid(), st);
+    if st = 'approved' then update fabrics set qty = qty - new_qty where id = new_fabric; end if;
+  end if;
+end;
+$$;
+revoke execute on function public.record_return(text, text, numeric, text, uuid, numeric, uuid, numeric) from public, anon;
+grant execute on function public.record_return(text, text, numeric, text, uuid, numeric, uuid, numeric) to authenticated;
 
 create or replace function public.admin_entry(entry_kind text, fabric uuid, amount numeric) returns void
 language plpgsql security definer set search_path = public as $$
