@@ -25,6 +25,6 @@ begin
   -- New fabrics must not be given a barcode that a restored fabric already has.
   perform setval('public.fabric_barcode_seq', greatest(
     (select last_value from public.fabric_barcode_seq),
-    (select coalesce(max(substr(barcode, 3, 10)::bigint), 1) from public.fabrics)));
+    (select coalesce(max(substr(barcode, 3, 10)::bigint), 1) from public.fabrics where barcode ~ '^2[12]')));
 end
 $restore$;

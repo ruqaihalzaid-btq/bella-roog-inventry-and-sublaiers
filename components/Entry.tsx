@@ -7,6 +7,7 @@ import {
 } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { Icon, Price, Swatch } from "./ui";
+import { barcode13 } from "@/lib/barcode";
 import { ScanField } from "./Barcode";
 import { FabricPic } from "./FabricPhoto";
 import { PhotoReader } from "./PhotoReader";
@@ -220,7 +221,7 @@ function FabricPicks({ t, unit, label, value, onPick }: {
       placeholder={t.scanEg}
       cameraLabel={t.camera}
       onCode={(code) => {
-        const hit = s.fabrics.find((x) => x.barcode === code);
+        const hit = s.fabrics.find((x) => x.barcode === (barcode13(code) || code));
         if (hit) {
           onPick(hit.id);
           setScanMsg({ ok: true, text: t.scanFound(`${label(hit).a} · ${label(hit).b}`) });

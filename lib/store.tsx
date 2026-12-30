@@ -7,7 +7,7 @@ import {
   type Branch, type Entry, type Fabric, type FabricDetails, type FabricFields, type FabricRequest, type Order, type Person, type Sale, type Supplier, type SupplierFields, type TypeRow,
 } from "./data";
 import { fetchAll, remote } from "./remote";
-import { nextBarcode } from "./barcode";
+import { barcode13, nextBarcode } from "./barcode";
 import { isShared, supabase } from "./supabase";
 
 type State = {
@@ -23,7 +23,7 @@ export type Action =
   | { type: "setLang"; lang: "en" | "ar" }
   | { type: "saveEntry"; entry: Omit<Entry, "id" | "at" | "status">; approved?: boolean }
   | { type: "review"; id: string; ok: boolean }
-  | { type: "addFabric"; fabric: Omit<Fabric, "id" | "barcode"> }
+  | { type: "addFabric"; fabric: NewFabric }
   | { type: "editFabric"; id: string; details: FabricDetails; qty: number; reorder: number; price: number; cost: number; /** A new photo, "" to remove it; left out when unchanged. */ photo?: string }
   /** What a sub-admin may change on a fabric. */
   | { type: "manageFabric"; id: string; reorder: number; supplierId: string; photo?: string }
@@ -43,6 +43,9 @@ export type Action =
   | { type: "addType"; name: string; nameAr: string }
   | { type: "deleteType"; name: string }
   | { type: "reset" };
+
+/** A fabric to add. `barcode` is the supplier's own, when there is one; otherwise it is given one. */
+export type NewFabric = Omit<Fabric, "id" | "barcode"> & { barcode?: string };
 
 const uid = () => Math.random().toString(36).slice(2, 9);
 
@@ -80,8 +83,11 @@ function reducer(s: State, a: Action): State {
       const fabrics = a.ok ? addQty(s.fabrics, e.fabricId, e.kind === "used" ? -e.qty : e.qty) : s.fabrics;
       return { ...s, entries, fabrics };
     }
-    case "addFabric":
-      return { ...s, fabrics: [...s.fabrics, { ...a.fabric, id: uid(), barcode: nextBarcode(a.fabric.branch, s.fabrics.map((f) => f.barcode)) }] };
+    case "addFabric": {
+      const own = barcode13(a.fabric.barcode ?? "");
+      const free = own && !s.fabrics.some((f) => f.branch === a.fabric.branch && f.barcode === own);
+      return { ...s, fabrics: [...s.fabrics, { ...a.fabric, id: uid(), barcode: free ? own : nextBarcode(a.fabric.branch, s.fabrics.map((f) => f.barcode)) }] };
+    }
     case "editFabric":
       if (checkFields(a.details, "add")) return s;
       return { ...s, fabrics: s.fabrics.map((f) => (f.id === a.id ? { ...f, ...a.details, qty: a.qty, reorder: a.reorder, price: a.price, cost: a.cost, photo: a.photo ?? f.photo } : f)) };

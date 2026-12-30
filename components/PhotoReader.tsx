@@ -31,13 +31,15 @@ type State =
   | { at: "error"; msg: string };
 
 /** Take or choose a photo; the text in it is read on this device and handed to the form. */
-export function PhotoReader({ what, hint, onLines, missing, lang = "en" }: {
+export function PhotoReader({ what, hint, onLines, missing, rows, lang = "en" }: {
   what: string;
   hint: string;
   /** Fills the form; returns the names of the details it filled. */
   onLines: (lines: Line[]) => string[];
   /** An extra message about something that wasn't found. */
   missing?: (found: string[]) => string;
+  /** Read whole rows, for a receipt. */
+  rows?: boolean;
   lang?: "en" | "ar";
 }) {
   const t = T[lang];
@@ -55,7 +57,7 @@ export function PhotoReader({ what, hint, onLines, missing, lang = "en" }: {
     setPhoto(URL.createObjectURL(file));
     setSt({ at: "busy", share: 0 });
     try {
-      const lines = await readPhoto(file, (share) => alive.current && setSt({ at: "busy", share }));
+      const lines = await readPhoto(file, (share) => alive.current && setSt({ at: "busy", share }), rows);
       if (!alive.current) return;
       setSt({ at: "done", found: onLines(lines), text: lines.map((l) => l.text).join("\n") });
     } catch (e) {

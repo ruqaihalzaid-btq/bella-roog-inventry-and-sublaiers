@@ -366,6 +366,26 @@ test("every fabric gets its own valid barcode, and it never changes", async () =
   assert.equal((await rows("u1", "select * from fabrics where barcode = $1", [bhCode])).length, 0);
 });
 
+test("a supplier's own barcode is kept, once in each branch, and only the admin can add it", async () => {
+  const code = "6281000000014"; // made up, with a right check digit
+  const add = "insert into fabrics (branch, name, colour, type, barcode) values ($1, 'Receipt', $2, 'Silk', $3)";
+  await as("admin", add, ["kw", "Receipt one", code]);
+  assert.equal((await fabric("Receipt one")).barcode, code);
+  await as("admin", add, ["bh", "Receipt two", code]);
+  assert.equal((await fabric("Receipt two")).barcode, code, "the other branch may stock it too");
+  await fails("admin", add, ["kw", "Receipt three", code], /duplicate key|unique/);
+  await as("admin", add, ["kw", "Receipt four", "6281000000015"]);
+  assert.match((await fabric("Receipt four")).barcode, /^21\d{11}$/, "a misread barcode is replaced by our own");
+  await fails("u1", add, ["kw", "Receipt five", "8690000001234"], /row-level security/);
+  await as("admin", "update fabrics set barcode = '2100000009999' where barcode = $1", [code]);
+  assert.equal((await fabric("Receipt one")).barcode, code, "and it never changes");
+  // Our own numbering carries on from where it was.
+  const last = Number((await fabric("Receipt four")).barcode.slice(2, 12));
+  await as("admin", "insert into fabrics (name, colour, type) values ('Receipt', 'Receipt six', 'Silk')");
+  const six = Number((await fabric("Receipt six")).barcode.slice(2, 12));
+  assert.ok(six > last && six <= last + 3, "a refused insert may skip a number");
+});
+
 test("only the admin sees and changes suppliers and their contacts", async () => {
   assert.equal((await rows("admin", "select * from suppliers")).length, 4, "running the schema twice adds them once");
   await as("admin", "insert into suppliers (name, contact, phone, email) values ('Al Noor', 'Sara', '+965 5000 1234', 'info@alnoor.example')");

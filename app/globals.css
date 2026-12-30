@@ -320,6 +320,12 @@ table.inv { width: 100%; border-collapse: collapse; }
 .photo progress { width: 100%; height: 6px; accent-color: var(--ink); }
 .photo summary { cursor: pointer; font-size: 13px; color: var(--muted); padding: 4px 0; }
 .photo pre { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 13px; max-height: 160px; overflow-y: auto; }
+/* One fabric on a receipt */
+.item { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 16px; }
+.item legend { padding: 0 6px; font-weight: 700; font-size: 14px; }
+.item .err, .item .hint { margin: 0; }
+.item .grid2 { align-items: end; }
+.item .seg button { font-size: 13px; padding: 0 4px; }
 .contact { display: grid; gap: 8px; font-size: 14px; justify-items: start; }
 .contact a { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); overflow-wrap: anywhere; min-height: 28px; }
 .contact span { color: var(--muted); }

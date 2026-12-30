@@ -70,7 +70,8 @@ alter table public.fabrics add column if not exists price numeric(12, 3) not nul
 alter table public.fabrics add column if not exists photo text not null default ''
   check (photo = '' or photo ~ '^[0-9a-f-]{36}/[0-9a-z]{6,40}[.]jpg$');
 
--- Barcode (EAN-13) for every fabric, issued by the database and never changed.
+-- Barcode (EAN-13) for every fabric, never changed once set. A real barcode printed by the supplier
+-- (read from a receipt) is kept; every other fabric is given one of our own.
 -- 2 = in-store number, then branch (1 Kuwait, 2 Bahrain), a 10-digit running number and a check digit.
 alter table public.fabrics add column if not exists barcode text;
 create sequence if not exists public.fabric_barcode_seq;
@@ -91,7 +92,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   if tg_op = 'UPDATE' then
     new.barcode := old.barcode; -- barcodes never change
-  elsif new.barcode is null or new.barcode !~ '^2[12][0-9]{11}$' or public.ean13(left(new.barcode, 12)) <> new.barcode then
+  elsif new.barcode is null or new.barcode !~ '^[0-9]{13}$' or public.ean13(left(new.barcode, 12)) <> new.barcode then
     new.barcode := public.ean13('2' || case when new.branch = 'bh' then '2' else '1' end
       || lpad(nextval('public.fabric_barcode_seq')::text, 10, '0'));
   end if;
@@ -109,7 +110,9 @@ update public.fabrics
     || lpad(nextval('public.fabric_barcode_seq')::text, 10, '0'))
   where barcode is null;
 alter table public.fabrics enable trigger fabric_barcode;
-create unique index if not exists fabrics_barcode_key on public.fabrics (barcode);
+-- Both branches may stock the same bought fabric, so a barcode is unique within its branch.
+create unique index if not exists fabrics_branch_barcode_key on public.fabrics (branch, barcode);
+drop index if exists public.fabrics_barcode_key;
 
 -- Suppliers and how to reach them. Only the admin can see them.
 create table if not exists public.suppliers (

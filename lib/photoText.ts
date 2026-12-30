@@ -24,7 +24,7 @@ export function tidy(t: string): string {
 }
 
 // Whole-word search that also works for Arabic letters.
-const word = (list: string) => new RegExp(`(?<![A-Za-z\\u0600-\\u06ff])(?:${list})(?![A-Za-z\\u0600-\\u06ff])`, "i");
+export const word = (list: string) => new RegExp(`(?<![A-Za-z\\u0600-\\u06ff])(?:${list})(?![A-Za-z\\u0600-\\u06ff])`, "i");
 
 /* ---------- Business card ---------- */
 
@@ -99,7 +99,7 @@ const TYPES: [FabricType, RegExp][] = [
 ];
 const FABRIC_WORD = word("velvet|velour|chiffon|georgette|linen|silk|crepe|crêpe|satin|organza|tulle|lace|cotton|wool|lining|thread|yarn|jacquard|brocade|taffeta|مخمل|قطيفة|شيفون|كتان|حرير|كريب|ساتان|أورجانزا|اورجانزا|تول|دانتيل|قطن|صوف|بطانة|خيط|خيوط|جاكار");
 
-const COLOURS: [string, string, string][] = [
+export const COLOURS: [string, string, string][] = [
   ["rose sand", "وردي رملي", "#c9a7a0"], ["navy", "كحلي", "#1f2a4d"], ["midnight", "كحلي", "#2a3466"], ["burgundy", "عنابي", "#6d1a2b"],
   ["ruby", "ياقوتي", "#9a3346"], ["emerald", "زمردي", "#2c6b5c"], ["pearl", "لؤلؤي", "#f4ece0"], ["ivory", "عاجي", "#f4efe6"],
   ["cream", "كريمي", "#f1e6d4"], ["champagne", "شمبانيا", "#e8d3b0"], ["gold", "ذهبي", "#d8b878"], ["silver", "فضي", "#c4c6c9"],
@@ -108,10 +108,27 @@ const COLOURS: [string, string, string][] = [
   ["beige", "بيج", "#d9c6a5"], ["camel", "جملي", "#b98a55"], ["brown", "بني", "#6b4530"], ["grey", "رمادي", "#8c8c8c"], ["gray", "رمادي", "#8c8c8c"],
   ["purple", "بنفسجي", "#6b3f86"], ["lilac", "ليلكي", "#c3a9d6"], ["orange", "برتقالي", "#d9762b"], ["yellow", "أصفر", "#ecca4b"],
   ["green", "أخضر", "#3f7d4e"], ["blue", "أزرق", "#2f5d9e"], ["red", "أحمر", "#b3202c"], ["black", "أسود", "#141414"], ["white", "أبيض", "#ffffff"],
+  ["maroon", "ماروني", "#5e1f2a"], ["fuchsia", "فوشي", "#c2267e"], ["coral", "مرجاني", "#ea7a63"], ["peach", "خوخي", "#f2b999"],
+  ["mint", "نعناعي", "#b5dcc8"], ["lavender", "لافندر", "#b9a8d9"], ["nude", "نود", "#dcbfa8"], ["charcoal", "فحمي", "#3a3d42"],
 ];
 const plainAr = (t: string) => t.replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/[\u064b-\u0652]/g, "");
 function findColour(t: string) {
   return COLOURS.find(([en, ar]) => word(en).test(t) || word(plainAr(ar)).test(plainAr(t)));
+}
+
+/** The colour words inside a description ("Dark green", "أسود"), and the colour they mean. */
+export function colourIn(t: string): { en: string; ar: string; row: [string, string, string] } | undefined {
+  const names = COLOURS.map(([en]) => en).join("|");
+  const en = t.match(word(`(?:(?:dark|light|deep|pale|off|bright|baby|sky|bottle|hot)[ -]+|royal[ -]+(?=blue))*(?:${names})(?:[ /-]+(?:${names}))*`))?.[0] ?? "";
+  const loose = (x: string) => x.replace(/[اأإآ]/g, "[اأإآ]").replace(/[ةه]/g, "[ةه]");
+  const ar = t.match(word(`(?:${[...COLOURS].sort((a, b) => b[1].length - a[1].length).map((c) => loose(c[1])).join("|")})(?: (?:فاتح|غامق|داكن))?`))?.[0] ?? "";
+  const row = findColour(en) ?? findColour(ar);
+  return row && { en: en && titleCase(en), ar, row };
+}
+/** The fabric type a text names: one of `types`, which may include types the admin created. */
+export function typeIn(text: string, types?: TypeRow[]): FabricType | undefined {
+  return TYPES.find(([name, re]) => re.test(text) && (!types || types.some((t) => t.name === name)))?.[0]
+    ?? types?.find((t) => [t.name, t.nameAr].some((n) => n && word(n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).test(text)))?.name;
 }
 
 const LABEL = {
@@ -141,8 +158,7 @@ export function readLabel(raw: Line[], types?: TypeRow[]): LabelFields {
   // Trust a line that names the fabric before one that only lists what it is made of.
   for (const text of [nameLine, lines.filter((l) => !/%/.test(l)).join("\n"), typeLine, lines.join("\n")]) {
     if (!text) continue;
-    const hit = TYPES.find(([name, re]) => re.test(text) && (!types || types.some((t) => t.name === name)))?.[0]
-      ?? types?.find((t) => [t.name, t.nameAr].some((n) => n && word(n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).test(text)))?.name; // types the admin created
+    const hit = typeIn(text, types);
     if (hit) { out.type = hit; break; }
   }
 

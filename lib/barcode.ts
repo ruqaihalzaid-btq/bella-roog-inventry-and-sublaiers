@@ -9,6 +9,18 @@ export function checkDigit(body12: string): string {
   return String((10 - (s % 10)) % 10);
 }
 
+/**
+ * A printed barcode as 13 digits, or "" when its check digit is wrong (a misread digit).
+ * 12-digit (American) and 8-digit (short) barcodes are the same numbers with zeros in front.
+ */
+export function barcode13(raw: string): string {
+  const c = cleanCode(raw);
+  const full = [8, 12, 13].includes(c.length) ? c.padStart(13, "0") : "";
+  return isEan13(full) ? full : "";
+}
+/** Numbers this website gives out itself, so they can't be taken from a receipt. */
+export const isOwnCode = (code: string) => /^2[12]\d{11}$/.test(code);
+
 export const isEan13 = (code: string) => /^\d{13}$/.test(code) && checkDigit(code.slice(0, 12)) === code[12];
 
 export function makeBarcode(branch: Branch, n: number): string {
@@ -18,7 +30,7 @@ export function makeBarcode(branch: Branch, n: number): string {
 
 /** Next free running number, given the barcodes already in use. */
 export function nextBarcode(branch: Branch, used: string[]): string {
-  const max = used.filter(isEan13).reduce((m, c) => Math.max(m, Number(c.slice(2, 12))), 0);
+  const max = used.filter((c) => isEan13(c) && isOwnCode(c)).reduce((m, c) => Math.max(m, Number(c.slice(2, 12))), 0);
   return makeBarcode(branch, max + 1);
 }
 

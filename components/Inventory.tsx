@@ -6,11 +6,12 @@ import { useStore } from "@/lib/store";
 import { Dialog, Icon, Price, StatusPill } from "./ui";
 import { useT } from "@/lib/i18n";
 import { Barcode, PrintLabels } from "./Barcode";
-import { cleanCode } from "@/lib/barcode";
+import { barcode13, cleanCode } from "@/lib/barcode";
 import { fabricsCsv, saveCsv } from "@/lib/csv";
 import { FabricPicButton, PhotoField } from "./FabricPhoto";
 import { SupplierForm } from "./Suppliers";
 import { TypesDialog, UnitPick } from "./Types";
+import { ReceiptDialog } from "./Receipt";
 import { PhotoReader } from "./PhotoReader";
 import { fillForm, labelForm, readLabel } from "@/lib/photoText";
 
@@ -41,7 +42,7 @@ export default function Inventory({ notify, full }: { notify: (m: string) => voi
   const { s, all, branch } = useStore();
   const [types, setTypes] = useState<FabricType[]>([]);
   const [q, setQ] = useState("");
-  const [dlg, setDlg] = useState<"add" | "record" | "types" | Fabric | null>(null);
+  const [dlg, setDlg] = useState<"add" | "receipt" | "record" | "types" | Fabric | null>(null);
   const [printing, setPrinting] = useState<Fabric[] | null>(null);
 
   const supplierName = (id: string) => s.suppliers.find((x) => x.id === id)?.name ?? "";
@@ -82,6 +83,9 @@ export default function Inventory({ notify, full }: { notify: (m: string) => voi
           </button>}
           {full && <button className="btn ghost" onClick={() => setDlg("record")}>
             <Icon name="pen" size={18} /> {tr("Record entry")}
+          </button>}
+          {full && <button className="btn ghost" onClick={() => setDlg("receipt")}>
+            <Icon name="camera" size={18} /> {tr("Read receipt")}
           </button>}
           {full && <button className="btn" onClick={() => setDlg("add")}>
             <Icon name="plus" size={18} /> {tr("Add fabric")}
@@ -145,7 +149,8 @@ export default function Inventory({ notify, full }: { notify: (m: string) => voi
                 // A scanner types the number and presses Enter: open that fabric.
                 if (e.key !== "Enter") return;
                 e.preventDefault(); // stop the same Enter from submitting the dialog that opens
-                const hit = s.fabrics.find((f) => f.barcode === cleanCode(q));
+                const code = barcode13(q) || cleanCode(q);
+                const hit = s.fabrics.find((f) => f.barcode === code);
                 if (hit) { setQ(""); setTimeout(() => setDlg(hit), 0); }
                 else if (cleanCode(q).length === 13) notify(tr("No fabric with barcode {0} in this branch", cleanCode(q)));
               }}
@@ -230,6 +235,7 @@ export default function Inventory({ notify, full }: { notify: (m: string) => voi
       </section>
 
       {dlg === "add" && <AddFabric onClose={() => setDlg(null)} notify={notify} />}
+      {dlg === "receipt" && <ReceiptDialog onClose={() => setDlg(null)} notify={notify} />}
       {dlg === "types" && <TypesDialog onClose={() => setDlg(null)} notify={notify} />}
       {dlg === "record" && <RecordEntry onClose={() => setDlg(null)} notify={notify} />}
       {dlg && typeof dlg === "object" && !full && <ManageFabric f={dlg} onClose={() => setDlg(null)} notify={notify} onPrint={() => setPrinting([dlg])} />}

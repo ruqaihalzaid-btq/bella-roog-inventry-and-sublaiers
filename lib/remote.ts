@@ -151,12 +151,13 @@ export const remote = {
   adminEntry: async (kind: Entry["kind"], fabricId: string, qty: number) =>
     check(await db().rpc("admin_entry", { entry_kind: kind, fabric: fabricId, amount: qty })),
   review: async (id: string, ok: boolean) => check(await db().rpc("review_entry", { entry_id: id, ok })),
-  // The database issues the barcode.
-  addFabric: async (f: Omit<Fabric, "id" | "barcode">) => {
+  // The database issues the barcode, unless the supplier's own is given.
+  addFabric: async (f: Omit<Fabric, "id" | "barcode"> & { barcode?: string }) => {
     const row = check(
       await db().from("fabrics").insert({
         branch: f.branch, name: f.name, colour: f.colour, name_ar: f.nameAr, colour_ar: f.colourAr, type: f.type, hex: f.hex,
         qty: f.qty, reorder: f.reorder, unit: f.unit, supplier_id: f.supplierId, price: f.price,
+        ...(f.barcode ? { barcode: f.barcode } : {}),
       }).select("id").single(),
     ) as Row;
     if (f.cost > 0) check(await db().from("fabric_costs").upsert({ fabric_id: row.id, cost: f.cost }));
