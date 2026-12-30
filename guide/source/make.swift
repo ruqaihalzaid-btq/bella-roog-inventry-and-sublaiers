@@ -1,7 +1,8 @@
 import AppKit
 import AVFoundation
-struct Scene: Decodable { let img, ch, en, ar, ven, `var`: String; let r: [Double] }
+struct Scene: Decodable { let img, ch, en, ar, ven, `var`: String; let r: [Double]; let ra: [Double] }
 let lang = CommandLine.arguments[1], out = CommandLine.arguments[2]
+let isAr = lang == "ar" // Arabic video: Arabic pages, and the Arabic caption first
 let scenes = try! JSONDecoder().decode([Scene].self, from: Data(contentsOf: URL(fileURLWithPath: "scenes.json")))
 let W = 1080, H = 1920, fps = 25
 func aud(_ i: Int) -> URL { URL(fileURLWithPath: "aud/\(lang)\(i).aiff") }
@@ -37,21 +38,32 @@ let stills = scenes.enumerated().map { (i, s) -> CGImage in
       let card = NSRect(x: (1080 - z - 80) / 2, y: 800, width: z + 80, height: z + 80)
       NSColor.white.setFill(); NSBezierPath(roundedRect: card, xRadius: 56, yRadius: 56).fill()
       im.draw(in: NSRect(x: (1080 - z) / 2, y: 840, width: z, height: z))
-      let f = fitted(s.en, serif, 80, 960); text(s.en, f, ink, NSRect(x: 40, y: 610, width: 1000, height: 110))
-      text(s.ar, fitted(s.ar, arab, 58, 960), taupe, NSRect(x: 40, y: 490, width: 1000, height: 100), rtl: true)
+      if isAr {
+        text(s.ar, fitted(s.ar, arab, 78, 960), ink, NSRect(x: 40, y: 600, width: 1000, height: 125), rtl: true)
+        text(s.en, fitted(s.en, serif, 50, 960), taupe, NSRect(x: 40, y: 505, width: 1000, height: 75))
+      } else {
+        text(s.en, fitted(s.en, serif, 80, 960), ink, NSRect(x: 40, y: 610, width: 1000, height: 110))
+        text(s.ar, fitted(s.ar, arab, 58, 960), taupe, NSRect(x: 40, y: 490, width: 1000, height: 100), rtl: true)
+      }
       if s.img == "qr" { text("ruqaihalzaid-btq.github.io/\nbella-roog-inventry-and-sublaiers", .systemFont(ofSize: 36, weight: .medium), taupe, NSRect(x: 40, y: 340, width: 1000, height: 110)) }
       ring.append(nil)
     } else {
       let cf = NSFont.systemFont(ofSize: 30, weight: .semibold); let cw = (s.ch as NSString).size(withAttributes: [.font: cf]).width + 56
       burg.setFill(); NSBezierPath(roundedRect: NSRect(x: (1080 - cw) / 2, y: 1836, width: cw, height: 56), xRadius: 28, yRadius: 28).fill()
       text(s.ch, cf, .white, NSRect(x: (1080 - cw) / 2, y: 1843, width: cw, height: 42))
-      text("\(s.en)", fitted(s.en, serif, 60, 1000), ink, NSRect(x: 30, y: 1738, width: 1020, height: 84))
-      text(s.ar, fitted(s.ar, arab, 48, 1000), taupe, NSRect(x: 30, y: 1650, width: 1020, height: 78), rtl: true)
+      if isAr {
+        text(s.ar, fitted(s.ar, arab, 58, 1000), ink, NSRect(x: 30, y: 1728, width: 1020, height: 92), rtl: true)
+        text(s.en, fitted(s.en, serif, 40, 1000), taupe, NSRect(x: 30, y: 1660, width: 1020, height: 60))
+      } else {
+        text(s.en, fitted(s.en, serif, 60, 1000), ink, NSRect(x: 30, y: 1738, width: 1020, height: 84))
+        text(s.ar, fitted(s.ar, arab, 48, 1000), taupe, NSRect(x: 30, y: 1650, width: 1020, height: 78), rtl: true)
+      }
       let box = NSRect(x: pX, y: pY, width: pW, height: pH)
       let frame = NSBezierPath(roundedRect: box.insetBy(dx: -12, dy: -12), xRadius: 58, yRadius: 58); ink.setFill(); frame.fill()
       NSGraphicsContext.saveGraphicsState(); NSBezierPath(roundedRect: box, xRadius: 46, yRadius: 46).addClip()
-      NSImage(contentsOfFile: "img/\(s.img).jpg")!.draw(in: box); NSGraphicsContext.restoreGraphicsState()
-      ring.append(s.r.count == 4 ? CGRect(x: pX + s.r[0] * pW, y: pY + (1 - s.r[1] - s.r[3]) * pH, width: s.r[2] * pW, height: s.r[3] * pH) : nil)
+      NSImage(contentsOfFile: "\(isAr ? "img-ar" : "img")/\(s.img).jpg")!.draw(in: box); NSGraphicsContext.restoreGraphicsState()
+      let q = isAr ? s.ra : s.r
+      ring.append(q.count == 4 ? CGRect(x: pX + q[0] * pW, y: pY + (1 - q[1] - q[3]) * pH, width: q[2] * pW, height: q[3] * pH) : nil)
     }
   }
 }

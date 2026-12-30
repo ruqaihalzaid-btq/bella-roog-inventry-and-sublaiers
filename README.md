@@ -67,7 +67,8 @@ A Next.js app (static export). Switch between **Admin** and **User 1–3** at th
 ## Guide videos (`guide/`)
 
 `Bella-Roog-guide-English.mp4` and `Bella-Roog-guide-Arabic.mp4` show how to add a user and use the website
-(made-up names only). `guide/source/` has the screens, the words (`scenes.json`) and the program that makes them.
+(made-up names only). `guide/source/` has the screens (`img/` English, `img-ar/` Arabic),
+the words (`scenes.json`), the made-up data used for filming (`film.js`) and the program that makes them (`make.sh`).
 
 ## Shared database and sign-in (Supabase)
 

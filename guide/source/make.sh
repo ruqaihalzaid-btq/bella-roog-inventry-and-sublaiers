@@ -1,8 +1,9 @@
 #!/bin/zsh
-# Makes both guide videos again from scenes.json and img/ (on a Mac). Usage: guide/source/make.sh
+# Makes the guide videos again from scenes.json, img/ (English pages) and img-ar/ (Arabic pages), on a Mac.
+# Usage: guide/source/make.sh [en|ar]   (both when left out)
 set -e
 root="${0:A:h:h:h}"; work=$(mktemp -d); cd "$work"
-cp -R "$root/guide/source/img" img; cp "$root/guide/source/scenes.json" "$root/guide/source/make.swift" .
+only="${1:-}"; cp -R "$root/guide/source/img" img; cp -R "$root/guide/source/img-ar" img-ar; cp "$root/guide/source/scenes.json" "$root/guide/source/make.swift" .
 cp "$root/assets/website-qr.png" img/qr.png; cp "$root/public/logo.png" img/logo.png; mkdir aud
 python3 - <<'P'
 import json, subprocess
@@ -15,5 +16,7 @@ def f(j):
 with ThreadPoolExecutor(4) as e: list(e.map(f, [(l, i, x['v' + l]) for i, x in enumerate(s) for l in ('en', 'ar')]))
 P
 swiftc -O make.swift -o make
-./make en "$root/guide/Bella-Roog-guide-English.mp4" stills & ./make ar "$root/guide/Bella-Roog-guide-Arabic.mp4" & wait
+[ "$only" = ar ] || ./make en "$root/guide/Bella-Roog-guide-English.mp4" &
+[ "$only" = en ] || ./make ar "$root/guide/Bella-Roog-guide-Arabic.mp4" &
+wait
 echo "work folder: $work"

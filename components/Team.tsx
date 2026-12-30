@@ -84,7 +84,7 @@ export default function Team({ notify, me }: { notify: (m: string) => void; me: 
       <span className="av small" aria-hidden="true">{(p.name[0] ?? "?").toUpperCase()}</span>
       <div className="what">
         <b>{p.name}</b>
-        <span dir="ltr" style={{ textAlign: "start" }}>{p.contact || tr("No mobile number")}</span>
+        <span>{p.contact ? <bdi dir="ltr">{p.contact}</bdi> : tr("No mobile number")}</span>
       </div>
       <span className="pill dark">{tr("New user")}</span>
       {branchPick(p)}
@@ -264,7 +264,7 @@ export default function Team({ notify, me }: { notify: (m: string) => void; me: 
               <span className="av">{p.role === "admin" ? "A" : auth.shared ? (p.name[0] ?? "?").toUpperCase() : i}</span>
               <div>
                 <b>{p.name}</b>
-                <div className="meta" dir="ltr" style={{ textAlign: "start" }}>{p.contact}</div>
+                <div className="meta"><bdi dir="ltr">{p.contact}</bdi></div>
               </div>
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
