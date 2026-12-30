@@ -34,12 +34,12 @@
   "ch": "New user · مستخدم جديد",
   "en": "Tap “Create an account”",
   "ar": "اضغطي على إنشاء حساب",
-  "ven": "The new user opens the link, and taps Create an account.",
+  "ven": "The new user opens the link, and taps Create an account. To read the website in Arabic, tap the button at the bottom.",
   "var": "يفتح المستخدم الجديد الرابط، ويضغط على إنشاء حساب. يمكنك تغيير اللغة من الزر في أسفل الصفحة.",
   "r": [
-   0.09,
-   0.7528,
-   0.54,
+   0.1051,
+   0.716,
+   0.5108,
    0.0579
   ],
   "ra": [
@@ -58,7 +58,7 @@
   "var": "أدخلي اسمك ورقم هاتفك وكلمة مرور من ثمانية أحرف على الأقل، ثم اضغطي على إنشاء حساب.",
   "r": [
    0.1051,
-   0.7541,
+   0.7089,
    0.7897,
    0.0658
   ],
@@ -78,7 +78,7 @@
   "var": "احفظي رمز الاسترداد. اكتبيه أو التقطي صورة للشاشة. ستحتاجينه إذا نسيتِ كلمة المرور. ولا تشاركيه مع أحد.",
   "r": [
    0.0974,
-   0.5141,
+   0.527,
    0.8051,
    0.0882
   ],
@@ -109,8 +109,8 @@
   "r": [
    0.0795,
    0.5122,
-   0.745,
-   0.116
+   0.7445,
+   0.1158
   ],
   "ra": [
    0.1532,
@@ -164,7 +164,7 @@
   "ch": "Staff · الموظفات",
   "en": "Record a sale",
   "ar": "سجّلي عملية بيع",
-  "ven": "To record a sale, tap Sale, type the amount, and tap Save sale. You can also change the page to Arabic at the top.",
+  "ven": "To record a sale, tap Sale, type the amount, and tap Save sale. The button at the top changes the page to Arabic.",
   "var": "لتسجيل عملية بيع، اضغطي على بيع، واكتبي المبلغ، ثم اضغطي على حفظ البيع.",
   "r": [
    0.041,
@@ -208,7 +208,7 @@
   "var": "عندما يكون هناك ما ينتظر موافقة المسؤول، يظهر شريط أحمر في الأعلى. اضغطي على مراجعة.",
   "r": [
    0.041,
-   0.3092,
+   0.3724,
    0.9179,
    0.0868
   ],
@@ -244,7 +244,7 @@
   "ch": "Admin · المسؤول",
   "en": "Add your suppliers",
   "ar": "أضيفي الموردين",
-  "ven": "On Suppliers, tap Add supplier. Type the name, telephone number and address, or take a photo of the business card. Then tap the black button to save.",
+  "ven": "On Suppliers, tap Add supplier. Type the name, telephone number and address, or tap Read business card to take a photo of it. Then tap the black button, Add supplier.",
   "var": "في صفحة الموردين، اضغطي على إضافة مورد. اكتبي الاسم ورقم الهاتف والعنوان، أو اضغطي على قراءة بطاقة العمل لتصويرها. ثم اضغطي على الزر الأسود، إضافة مورد.",
   "r": [
    0.5103,
@@ -324,11 +324,11 @@
   "ch": "Admin · المسؤول",
   "en": "Print barcodes and export files",
   "ar": "اطبعي الباركود وصدّري الملفات",
-  "ven": "From here you can print barcode labels, save a file for Excel, and switch between Kuwait and Bahrain.",
+  "ven": "From here you can print barcode labels, export a file for Excel, and switch between Kuwait and Bahrain.",
   "var": "من هنا يمكنك طباعة ملصقات الباركود، وتصدير ملف لبرنامج إكسل، والتنقل بين الكويت والبحرين.",
   "r": [
    0.041,
-   0.4305,
+   0.4937,
    0.918,
    0.0579
   ],
@@ -348,9 +348,9 @@
   "var": "تعرض صفحة المبيعات إجمالي كل فرع، الكويت بالدينار الكويتي، والبحرين بالدينار البحريني.",
   "r": [
    0.041,
-   0.438,
+   0.5016,
    0.9179,
-   0.364
+   0.3642
   ],
   "ra": [
    0.041,
@@ -368,9 +368,9 @@
   "var": "مرة كل أسبوع، في صفحة الفريق، اضغطي على حفظ نسخة احتياطية كاملة. واحتفظي بالملف في مكان خاص.",
   "r": [
    0.0897,
-   0.7984,
+   0.4709,
    0.8205,
-   0.0581
+   0.0579
   ],
   "ra": [
    0.0897,
@@ -384,11 +384,11 @@
   "ch": "Everyone · الجميع",
   "en": "Forgot your password?",
   "ar": "نسيتِ كلمة المرور؟",
-  "ven": "If you forget your password, tap Forgot password. Enter your mobile number, your recovery code, and a new password.",
+  "ven": "If you forget your password, tap Forgot password. Enter your mobile number, your recovery code, and a new password. Then tap Set new password.",
   "var": "إذا نسيتِ كلمة المرور، اضغطي على نسيتِ كلمة المرور. أدخلي رقم هاتفك ورمز الاسترداد وكلمة مرور جديدة، ثم اضغطي على تعيين كلمة مرور جديدة.",
   "r": [
    0.1051,
-   0.682,
+   0.6339,
    0.7897,
    0.0658
   ],
