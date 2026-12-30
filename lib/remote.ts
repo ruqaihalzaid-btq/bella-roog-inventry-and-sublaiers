@@ -87,7 +87,7 @@ async function savePhoto(id: string, data: string) {
     const { error } = await db().storage.from(PHOTOS).upload(path, photoBlob(data), { contentType: "image/jpeg", cacheControl: "31536000" });
     if (error) throw new Error(`The fabric was saved, but its photo was not: ${error.message}`);
   }
-  check(await db().from("fabrics").update({ photo: path }).eq("id", id));
+  check(await db().rpc("set_fabric_photo", { fabric: id, path }));
   if (old) await db().storage.from(PHOTOS).remove([old]);
 }
 
@@ -173,6 +173,10 @@ export const remote = {
   addSale: async (branch: Branch, amount: number, note: string) => check(await db().from("sales").insert({ branch, amount, note })),
   deleteSale: async (id: string) => check(await db().from("sales").delete().eq("id", id)),
   setPersonBranch: async (id: string, branch: Branch) => check(await db().from("profiles").update({ branch }).eq("id", id)),
+  manageFabric: async (id: string, reorder: number, supplierId: string, photo?: string) => {
+    check(await db().rpc("manage_fabric", { fabric: id, reorder_level: reorder, supplier: supplierId }));
+    if (photo !== undefined) await savePhoto(id, photo);
+  },
   deleteFabric: async (id: string) => {
     const old = await photoPath(id);
     check(await db().from("fabrics").delete().eq("id", id));
@@ -192,7 +196,10 @@ export const remote = {
     };
     check(id ? await db().from("suppliers").update(row).eq("id", id) : await db().from("suppliers").insert(row));
   },
-  deleteSupplier: async (id: string) => check(await db().from("suppliers").delete().eq("id", id)),
+  deleteSupplier: async (id: string) => {
+    const { error } = await db().from("suppliers").delete().eq("id", id);
+    if (error) throw new Error(error.code === "23503" ? "This supplier still has fabrics in one of the branches" : error.message);
+  },
   setPassword: async (id: string, password: string) => check(await db().rpc("set_password", { person: id, new_password: password })),
   setRole: async (id: string, role: Person["role"]) => check(await db().from("profiles").update({ role }).eq("id", id)),
 };

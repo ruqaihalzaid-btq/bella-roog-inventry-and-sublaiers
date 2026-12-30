@@ -268,7 +268,9 @@ table.inv { width: 100%; border-collapse: collapse; }
   .inv .num { text-align: left; }
   .bar { margin-left: 0; }
   .perm th, .perm td { padding: 10px 12px; font-size: 13px; }
-  .perm .c { width: 74px; }
+  .perm .c { width: 58px; }
+  .perm th.c, .perm td.c { padding-left: 4px; padding-right: 4px; }
+  .perm .yes, .perm .no { padding-left: 8px; padding-right: 8px; }
   .panel-h { padding: 16px 14px 8px; }
   .list-row { padding: 12px 14px; }
 }

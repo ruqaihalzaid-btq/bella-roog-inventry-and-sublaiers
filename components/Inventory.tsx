@@ -33,7 +33,8 @@ function PriceFields({ branch, price, cost, setPrice, setCost }: {
 }
 const money = (v: string) => (v.trim() === "" ? 0 : Number(v));
 
-export default function Inventory({ notify }: { notify: (m: string) => void }) {
+/** `full` is the admin; a sub-admin sees their branch without supplier prices and changes only reorder level, supplier and photo. */
+export default function Inventory({ notify, full }: { notify: (m: string) => void; full: boolean }) {
   const { s, all, branch } = useStore();
   const [types, setTypes] = useState<FabricType[]>([]);
   const [q, setQ] = useState("");
@@ -68,20 +69,20 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
           <button className="btn ghost" onClick={() => setPrinting(rows)} disabled={!rows.length}>
             <Icon name="print" size={18} /> Print labels{rows.length !== s.fabrics.length ? ` (${rows.length})` : ""}
           </button>
-          <button
+          {full && <button
             className="btn ghost"
             disabled={!all.fabrics.length}
             title="All fabrics in both branches, for Excel or Google Sheets"
             onClick={() => notify(`Saved ${all.fabrics.length} fabrics from both branches: ${saveCsv("fabrics", fabricsCsv(all.fabrics, all.suppliers))}`)}
           >
             <Icon name="export" size={18} /> Export file
-          </button>
-          <button className="btn ghost" onClick={() => setDlg("record")}>
+          </button>}
+          {full && <button className="btn ghost" onClick={() => setDlg("record")}>
             <Icon name="pen" size={18} /> Record entry
-          </button>
-          <button className="btn" onClick={() => setDlg("add")}>
+          </button>}
+          {full && <button className="btn" onClick={() => setDlg("add")}>
             <Icon name="plus" size={18} /> Add fabric
-          </button>
+          </button>}
         </div>
       </header>
 
@@ -101,11 +102,11 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
           <span className="big">{openOrders.length}</span>
           <span className="sub">{sumByUnit(openOrders.map((o) => ({ qty: o.qty, unit: s.fabrics.find((f) => f.id === o.fabricId)?.unit ?? "m" }))) || "Nothing"} on the way</span>
         </div>
-        <div className="tile dark">
+        {full && <div className="tile dark">
           <span className="lbl">Stock value</span>
           <span className="big">{fmtMoney(s.fabrics.reduce((a, f) => a + f.cost * f.qty, 0), branch)}</span>
           <span className="sub">At supplier price · {fmtMoney(s.fabrics.reduce((a, f) => a + f.price * f.qty, 0), branch)} at sale price</span>
-        </div>
+        </div>}
       </section>
 
       <section className="panel" aria-label="Fabrics">
@@ -126,9 +127,9 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
               </button>
             ))}
           </div>
-          <button className="btn ghost sm" onClick={() => setDlg("types")}>
+          {full && <button className="btn ghost sm" onClick={() => setDlg("types")}>
             <Icon name="pen" size={15} /> Edit types
-          </button>
+          </button>}
           <label className="search">
             <Icon name="search" size={18} />
             <span className="sr">Search fabrics, suppliers or barcode</span>
@@ -195,7 +196,7 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
                   <td data-l="Price">
                     <div className="prices">
                       <Price kind="sale" text={`${fmtMoney(f.price, branch)} sale`} />
-                      <Price kind="supplier" text={`${fmtMoney(f.cost, branch)} supplier`} />
+                      {full && <Price kind="supplier" text={`${fmtMoney(f.cost, branch)} supplier`} />}
                     </div>
                   </td>
                   <td className="num" data-l="Reorder at">
@@ -228,7 +229,8 @@ export default function Inventory({ notify }: { notify: (m: string) => void }) {
       {dlg === "add" && <AddFabric onClose={() => setDlg(null)} notify={notify} />}
       {dlg === "types" && <TypesDialog onClose={() => setDlg(null)} notify={notify} />}
       {dlg === "record" && <RecordEntry onClose={() => setDlg(null)} notify={notify} />}
-      {dlg && typeof dlg === "object" && <EditFabric f={dlg} onClose={() => setDlg(null)} notify={notify} onPrint={() => setPrinting([dlg])} />}
+      {dlg && typeof dlg === "object" && !full && <ManageFabric f={dlg} onClose={() => setDlg(null)} notify={notify} onPrint={() => setPrinting([dlg])} />}
+      {dlg && typeof dlg === "object" && full && <EditFabric f={dlg} onClose={() => setDlg(null)} notify={notify} onPrint={() => setPrinting([dlg])} />}
       {printing && <PrintLabels fabrics={printing} onDone={() => setPrinting(null)} />}
     </>
   );
@@ -439,6 +441,50 @@ function EditFabric({ f, onClose, notify, onPrint }: { f: Fabric; onClose: () =>
     </Dialog>
     {typesOpen && <TypesDialog onClose={() => setTypesOpen(false)} notify={notify} onAdded={(type) => setX((o) => ({ ...o, type }))} />}
     </>
+  );
+}
+
+/** The sub-admin's version of Edit. */
+function ManageFabric({ f, onClose, notify, onPrint }: { f: Fabric; onClose: () => void; notify: (m: string) => void; onPrint: () => void }) {
+  const { s, d } = useStore();
+  const [reorder, setReorder] = useState(String(f.reorder));
+  const [supplierId, setSupplierId] = useState(f.supplierId);
+  const [photo, setPhoto] = useState(f.photo);
+  const [busy, setBusy] = useState(false);
+  const err = reorder.trim() !== "" && Number(reorder) >= 0 ? "" : "Reorder level must be 0 or more";
+  return (
+    <Dialog title={`${f.colour} ${f.name.toLowerCase()}`} onClose={onClose}>
+      <form
+        style={{ display: "grid", gap: 12 }}
+        noValidate
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (err || busy) return;
+          setBusy(true);
+          const saved = await d({ type: "manageFabric", id: f.id, reorder: Number(reorder), supplierId, photo: photo === f.photo ? undefined : photo });
+          setBusy(false);
+          if (!saved) return;
+          notify("Fabric updated");
+          onClose();
+        }}
+      >
+        <PhotoField value={photo} onChange={setPhoto} />
+        <label><span className="label">Reorder at ({f.unit})</span><input className="fld" type="number" min="0" step="1" inputMode="numeric" value={reorder} onChange={(e) => setReorder(e.target.value)} /></label>
+        <label><span className="label">Supplier</span>
+          <select className="fld" value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>{s.suppliers.map((y) => <option key={y.id} value={y.id}>{y.name}</option>)}</select>
+        </label>
+        <div className="barcode-box">
+          <Barcode code={f.barcode} height={70} />
+          <button type="button" className="btn ghost sm" onClick={onPrint}><Icon name="print" size={16} /> Print label</button>
+        </div>
+        <p className="hint">Names, stock and prices are changed by the admin. To suggest a change, use New entry, then Edit fabric.</p>
+        <div className="row2 save-row">
+          {err && <div className="err" role="alert">{err}</div>}
+          <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
+          <button className="btn" disabled={!!err || busy}>{busy ? "Saving…" : "Save"}</button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 

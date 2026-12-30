@@ -25,6 +25,8 @@ export type Action =
   | { type: "review"; id: string; ok: boolean }
   | { type: "addFabric"; fabric: Omit<Fabric, "id" | "barcode"> }
   | { type: "editFabric"; id: string; details: FabricDetails; qty: number; reorder: number; price: number; cost: number; /** A new photo, "" to remove it; left out when unchanged. */ photo?: string }
+  /** What a sub-admin may change on a fabric. */
+  | { type: "manageFabric"; id: string; reorder: number; supplierId: string; photo?: string }
   | { type: "deleteFabric"; id: string }
   | { type: "createOrder"; fabricId: string; qty: number }
   | { type: "receiveOrder"; id: string }
@@ -83,6 +85,8 @@ function reducer(s: State, a: Action): State {
     case "editFabric":
       if (checkFields(a.details, "add")) return s;
       return { ...s, fabrics: s.fabrics.map((f) => (f.id === a.id ? { ...f, ...a.details, qty: a.qty, reorder: a.reorder, price: a.price, cost: a.cost, photo: a.photo ?? f.photo } : f)) };
+    case "manageFabric":
+      return { ...s, fabrics: s.fabrics.map((f) => (f.id === a.id ? { ...f, reorder: a.reorder, supplierId: a.supplierId, photo: a.photo ?? f.photo } : f)) };
     case "deleteFabric":
       return { ...s, fabrics: s.fabrics.filter((f) => f.id !== a.id) };
     case "createOrder":
@@ -174,6 +178,8 @@ async function runRemote(a: Action) {
       if (err) throw new Error(err);
       return remote.editFabric(a.id, a.details, a.qty, a.reorder, a.price, a.cost, a.photo);
     }
+    case "manageFabric":
+      return remote.manageFabric(a.id, a.reorder, a.supplierId, a.photo);
     case "deleteFabric":
       return remote.deleteFabric(a.id);
     case "createOrder":

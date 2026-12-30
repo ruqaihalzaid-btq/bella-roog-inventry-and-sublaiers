@@ -522,3 +522,89 @@ test("a rejected person sees and records nothing, and can be let in later", asyn
   assert.ok((await rows("u2", "select * from fabrics")).length > 0);
   await fails("admin", "update profiles set role = 'boss' where id = $1", [ids.u2], /check constraint/);
 });
+
+test("a sub-admin manages their own branch, and nothing more", async () => {
+  const kw = await fabric("Emerald");
+  const bh = await fabric("Bahrain Pearl");
+  const role = async (who) => (await rows(null, "select role from profiles where id = $1", [ids[who]]))[0].role;
+  await as("admin", "update profiles set role = 'input', branch = 'kw' where id in ($1, $2)", [ids.u1, ids.u2]);
+  await as("admin", "update profiles set role = 'input', branch = 'bh' where id = $1", [ids.u3]);
+
+  // Only the admin makes someone a sub-admin.
+  await as("u1", "update profiles set role = 'sub' where id = $1", [ids.u1]);
+  assert.equal(await role("u1"), "input");
+  await as("admin", "update profiles set role = 'sub' where id = $1", [ids.u1]);
+  for (const [who, r] of [["u2", "sub"], ["u1", "admin"], ["admin", "input"]]) await as("u1", "update profiles set role = $1 where id = $2", [r, ids[who]]);
+  assert.deepEqual([await role("u1"), await role("u2"), await role("admin")], ["sub", "input", "admin"], "a sub-admin can't change anyone's role");
+
+  // Everything an input user does.
+  await as("u1", "insert into entries (kind, fabric_id, qty, note) values ('used', $1, 1, 'mine')", [kw.id]);
+  await as("u1", "insert into sales (branch, amount) values ('kw', 7)");
+  await as("u1", "insert into fabric_requests (kind, data) values ('add', $1)", [{ name: "Sub idea", colour: "Sub", type: "Silk" }]);
+
+  // Approves entries of their own branch, but not their own.
+  await as("u2", "insert into entries (kind, fabric_id, qty, note) values ('used', $1, 2, 'theirs')", [kw.id]);
+  await as("u3", "insert into entries (kind, fabric_id, qty, note) values ('used', $1, 1, 'other branch')", [bh.id]);
+  const entry = async (note) => (await rows(null, "select id from entries where note = $1", [note]))[0].id;
+  const before = Number((await fabric("Emerald")).qty);
+  await as("u1", "select review_entry($1, true)", [await entry("theirs")]);
+  assert.equal(Number((await fabric("Emerald")).qty), before - 2);
+  await fails("u1", "select review_entry($1, true)", [await entry("mine")], /Someone else/);
+  await fails("u1", "select review_entry($1, true)", [await entry("other branch")], /another branch/);
+  assert.equal((await rows("u1", "select * from entries where note = 'other branch'")).length, 0);
+  await fails("u2", "select review_entry($1, true)", [await entry("mine")], /Only the admin/);
+
+  // Reorder level, supplier and photo only.
+  await as("u1", "select manage_fabric($1, 33, 's3')", [kw.id]);
+  const path = (f) => `${f.id}/sub123sub123.jpg`;
+  await as("u1", "insert into storage.objects (bucket_id, name) values ('fabric-photos', $1)", [path(kw)]);
+  await as("u1", "select set_fabric_photo($1, $2)", [kw.id, path(kw)]);
+  const now = await fabric("Emerald");
+  assert.deepEqual([Number(now.reorder), now.supplier_id, now.photo, now.price, Number(now.qty)], [33, "s3", path(kw), kw.price, before - 2]);
+  await fails("u1", "select set_fabric_photo($1, $2)", [kw.id, path(bh)], /another fabric/);
+  await fails("u1", "select manage_fabric($1, 1, null)", [bh.id], /Only the admin/);
+  await fails("u1", "insert into storage.objects (bucket_id, name) values ('fabric-photos', $1)", [path(bh)], /row-level security/);
+  await as("u1", "update fabrics set price = 1, qty = 999, name = 'Hacked' where id = $1", [kw.id]);
+  await as("u1", "delete from fabrics where id = $1", [kw.id]);
+  assert.deepEqual([(await fabric("Emerald")).name, (await fabric("Emerald")).price], [kw.name, kw.price]);
+  await fails("u1", "insert into fabrics (name, colour, type) values ('X', 'X', 'Silk')", [], /row-level security/);
+  await fails("u1", "insert into fabric_types (name) values ('Mine')", [], /row-level security/);
+  for (const sql of ["select manage_fabric($1, 1, null)", "select set_fabric_photo($1, '')"]) for (const who of ["u2", "stranger"]) await fails(who, sql, [kw.id], /Only the admin/);
+  await fails("anon", "select manage_fabric($1, 1, null)", [kw.id], /permission denied/);
+
+  // Suppliers, contacts and orders.
+  await as("u1", "insert into suppliers (name, phone) values ('Sub supplier', '+965 5000 0001')");
+  await as("u1", "update suppliers set phone = '+965 5000 0002' where name = 'Sub supplier'");
+  assert.equal((await rows("admin", "select phone from suppliers where name = 'Sub supplier'"))[0].phone, "+965 5000 0002");
+  await as("u1", "delete from suppliers where name = 'Sub supplier'");
+  await as("u1", "insert into orders (fabric_id, qty) values ($1, 11)", [kw.id]);
+  await fails("u1", "insert into orders (fabric_id, qty) values ($1, 11)", [bh.id], /row-level security/);
+  const [o] = await rows("u1", "select id from orders where qty = 11");
+  await as("u1", "select receive_order($1)", [o.id]);
+  assert.equal(Number((await fabric("Emerald")).qty), before + 9);
+  await as("admin", "insert into orders (fabric_id, qty) values ($1, 12)", [bh.id]);
+  await fails("u1", "select receive_order($1)", [(await rows("admin", "select id from orders where qty = 12"))[0].id], /another branch/);
+
+  // Passwords: input users of their branch only.
+  await as("u1", "select set_password($1, 'by-sub-admin-1')", [ids.u2]);
+  for (const who of ["admin", "u1", "u3", "stranger"]) await fails("u1", "select set_password($1, 'taken-over-1')", [ids[who]], /Only the admin/);
+  await as("admin", "update profiles set role = 'sub' where id = $1", [ids.u2]);
+  await fails("u1", "select set_password($1, 'taken-over-1')", [ids.u2], /Only the admin/);
+  await as("admin", "update profiles set role = 'input' where id = $1", [ids.u2]);
+
+  // Still for the admin only: supplier prices, other people's sales, suggestions, new users, the other branch.
+  await as("admin", "insert into fabric_costs (fabric_id, cost) values ($1, 5) on conflict (fabric_id) do nothing", [kw.id]);
+  assert.equal((await rows("u1", "select * from fabric_costs")).length, 0);
+  await as("u2", "insert into sales (branch, amount) values ('kw', 8)");
+  assert.deepEqual([...new Set((await rows("u1", "select \"by\" from sales")).map((r) => r.by))], [ids.u1]);
+  assert.ok((await rows("u1", "select branch from fabrics")).every((r) => r.branch === "kw"));
+  assert.deepEqual((await rows("u1", "select id from profiles order by id")).map((r) => r.id), [ids.u1, ids.u2], "sees self and the input users of their branch");
+  const [rq] = await rows(null, "select id from fabric_requests where data ->> 'name' = 'Sub idea'");
+  await fails("u1", "select review_request($1, true)", [rq.id], /Only the admin/);
+  await fails("u1", "select admin_entry('used', $1, 1)", [kw.id], /Only the admin/);
+
+  // Back to input user: all of it is gone at once.
+  await as("admin", "update profiles set role = 'input' where id = $1", [ids.u1]);
+  assert.equal((await rows("u1", "select * from suppliers")).length, 0);
+  await fails("u1", "select set_password($1, 'by-sub-admin-2')", [ids.u2], /Only the admin/);
+});

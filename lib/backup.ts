@@ -11,7 +11,7 @@ const text = (name: string, t: string): File => ({ name, data: new TextEncoder()
 const s = (v: unknown) => (v === null || v === undefined ? "" : typeof v === "number" ? v : String(v));
 
 /** The files in a backup: one exact copy for restoring, and tables that open in Excel. */
-export function backupFiles(t: Tables, at: Date): File[] {
+export function backupFiles(t: Tables, at: Date, branch = ""): File[] {
   const people = new Map(t.profiles.map((p) => [p.id, s(p.name)]));
   const suppliers = new Map(t.suppliers.map((x) => [x.id, s(x.name)]));
   const costs = new Map(t.fabric_costs.map((c) => [c.fabric_id, s(c.cost)]));
@@ -22,7 +22,8 @@ export function backupFiles(t: Tables, at: Date): File[] {
   const place = (b: unknown) => (b === "bh" ? "Bahrain" : "Kuwait");
   return [
     text("READ ME.txt", [
-      "Bella Roog fabric website: full backup",
+      branch ? `Bella Roog fabric website: ${branch} branch backup, made by a sub-admin` : "Bella Roog fabric website: full backup",
+      ...(branch ? ["Not in it: supplier prices, other people's sales, and the other branch. Only the admin's backup has everything."] : []),
       `Made: ${at.toISOString()}`,
       "",
       "The .csv files open in Excel, Numbers or Google Sheets.",
@@ -33,7 +34,7 @@ export function backupFiles(t: Tables, at: Date): File[] {
       "Passwords and recovery codes are not in it.",
       "",
     ].join("\r\n")),
-    text("backup.json", JSON.stringify({ app: "bella-roog-fabric-stock", version: 1, at: at.toISOString(), tables: t })),
+    text("backup.json", JSON.stringify({ app: "bella-roog-fabric-stock", version: 1, scope: branch || "everything", at: at.toISOString(), tables: t })),
     text("fabrics.csv", toCsv([
       ["id", "barcode", "branch", "fabric", "colour", "fabric_ar", "colour_ar", "type", "stock", "unit", "reorder_at", "currency", "sale_price", "supplier_price", "supplier", "photo_file"],
       ...t.fabrics.map((f) => [s(f.id), s(f.barcode), place(f.branch), s(f.name), s(f.colour), s(f.name_ar), s(f.colour_ar), s(f.type), s(f.qty), s(f.unit), s(f.reorder),

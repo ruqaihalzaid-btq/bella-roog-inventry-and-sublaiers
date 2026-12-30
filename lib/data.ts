@@ -99,7 +99,8 @@ export function checkSupplier(x: SupplierFields): string {
 }
 
 /** pending: signed up and waiting for the admin. rejected: the admin said no, or took access away. */
-export type Role = "admin" | "input" | "pending" | "rejected";
+/** sub: a sub-admin. Does what an input user does, and also manages their own branch. */
+export type Role = "admin" | "sub" | "input" | "pending" | "rejected";
 export type Person = { id: string; name: string; nameAr: string; role: Role; contact: string; branch: Branch };
 
 export type Entry = {
@@ -227,27 +228,29 @@ export function seedOrders(now: number): Order[] {
   return [{ id: "o1", fabricId: "f4", qty: 40, at: now - 72 * hour, status: "open" }];
 }
 
-export const PERMISSIONS: [string, boolean, boolean][] = [
-  ["Record sales in their own branch (KD or BD)", true, true],
-  ["See sale prices", true, true],
-  ["See supplier prices, stock value and sales totals", true, false],
-  ["Switch between Kuwait and Bahrain", true, false],
-  ["Remove a sale or move someone to another branch", true, false],
-  ["Record fabric used (admin approves)", true, true],
-  ["Record fabric received (admin approves)", true, true],
-  ["Suggest a new fabric (admin approves)", true, true],
-  ["Suggest changes to a fabric (admin approves)", true, true],
-  ["See fabric names, swatches and photos", true, true],
-  ["Add or change fabric photos", true, false],
-  ["See stock left (own branch only)", true, true],
-  ["Add, edit or delete fabrics directly", true, false],
-  ["Create and delete fabric types", true, false],
-  ["Set reorder levels and suppliers", true, false],
-  ["Approve or reject entries", true, false],
-  ["Manage suppliers, their contacts and orders", true, false],
-  ["Invite, approve, reject or remove users", true, false],
-  ["Set a new password for someone", true, false],
-  ["Back up everything", true, false],
+/** What each role can do: admin, sub-admin (in their own branch), input user. */
+export const PERMISSIONS: [string, boolean, boolean, boolean][] = [
+  ["Record sales in their own branch (KD or BD)", true, true, true],
+  ["See sale prices", true, true, true],
+  ["See supplier prices, stock value and sales totals", true, false, false],
+  ["Switch between Kuwait and Bahrain", true, false, false],
+  ["Remove a sale or move someone to another branch", true, false, false],
+  ["Record fabric used (admin approves)", true, true, true],
+  ["Record fabric received (admin approves)", true, true, true],
+  ["Suggest a new fabric (admin approves)", true, true, true],
+  ["Suggest changes to a fabric (admin approves)", true, true, true],
+  ["See fabric names, swatches and photos", true, true, true],
+  ["Add or change fabric photos", true, true, false],
+  ["See stock left (own branch only)", true, true, true],
+  ["Add, edit or delete fabrics directly", true, false, false],
+  ["Create and delete fabric types", true, false, false],
+  ["Set reorder levels and suppliers", true, true, false],
+  ["Approve or reject entries", true, true, false],
+  ["Manage suppliers, their contacts and orders", true, true, false],
+  ["Invite, approve, reject or remove users", true, false, false],
+  ["Set a new password for someone", true, true, false],
+  ["Back up everything", true, true, false],
+  ["Make someone a sub-admin, or change them back", true, false, false],
 ];
 
 export type Status = "ok" | "low" | "out" | "order";

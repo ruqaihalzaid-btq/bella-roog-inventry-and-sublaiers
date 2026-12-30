@@ -9,12 +9,13 @@ create table if not exists public.profiles (
   id uuid primary key references auth.users on delete cascade,
   name text not null default '',
   email text,
-  role text not null default 'pending' check (role in ('admin', 'input', 'pending', 'rejected')),
+  role text not null default 'pending' check (role in ('admin', 'input', 'pending', 'rejected', 'sub')),
   created_at timestamptz not null default now()
 );
+-- sub = sub-admin: an input user who also manages their own branch (see is_sub below).
 -- rejected = the admin said no, or took access away. Like pending, it can't see or record anything.
 alter table public.profiles drop constraint if exists profiles_role_check;
-alter table public.profiles add constraint profiles_role_check check (role in ('admin', 'input', 'pending', 'rejected'));
+alter table public.profiles add constraint profiles_role_check check (role in ('admin', 'input', 'pending', 'rejected', 'sub'));
 alter table public.profiles add column if not exists phone text not null default '';
 -- Which sales branch someone works in: kw = Kuwait (KD), bh = Bahrain (BD).
 alter table public.profiles add column if not exists branch text not null default 'kw' check (branch in ('kw', 'bh'));
@@ -194,7 +195,12 @@ $$;
 
 create or replace function public.is_member() returns boolean
 language sql stable security definer set search_path = public as $$
-  select exists (select 1 from profiles where id = auth.uid() and role in ('admin', 'input'));
+  select exists (select 1 from profiles where id = auth.uid() and role in ('admin', 'sub', 'input'));
+$$;
+
+create or replace function public.is_sub() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from profiles where id = auth.uid() and role = 'sub');
 $$;
 
 create or replace function public.my_branch() returns text
@@ -207,6 +213,13 @@ create or replace function public.can_use_fabric(fabric uuid) returns boolean
 language sql stable security definer set search_path = public as $$
   select public.is_admin()
     or (public.is_member() and exists (select 1 from fabrics where id = fabric and branch = public.my_branch()));
+$$;
+
+-- True if this person may manage that fabric: the admin any, a sub-admin only their own branch's.
+create or replace function public.can_manage_fabric(fabric uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_admin()
+    or (public.is_sub() and exists (select 1 from fabrics where id = fabric and branch = public.my_branch()));
 $$;
 
 -- New sign-ups get a profile and always wait for access: the website is public, so
@@ -244,7 +257,7 @@ alter table public.fabric_types enable row level security;
 
 drop policy if exists "see own profile or admin sees all" on public.profiles;
 create policy "see own profile or admin sees all" on public.profiles
-  for select using (id = auth.uid() or public.is_admin());
+  for select using (id = auth.uid() or public.is_admin() or (public.is_sub() and role = 'input' and branch = public.my_branch()));
 drop policy if exists "admin changes roles" on public.profiles;
 create policy "admin changes roles" on public.profiles
   for update using (public.is_admin()) with check (public.is_admin());
@@ -264,7 +277,7 @@ create policy "admin removes fabrics" on public.fabrics
 
 drop policy if exists "own entries or admin sees all" on public.entries;
 create policy "own entries or admin sees all" on public.entries
-  for select using (by = auth.uid() or public.is_admin());
+  for select using (by = auth.uid() or public.is_admin() or public.can_manage_fabric(fabric_id));
 drop policy if exists "members add waiting entries" on public.entries;
 create policy "members add waiting entries" on public.entries
   for insert with check (public.is_member() and by = auth.uid() and status = 'waiting' and public.can_use_fabric(fabric_id));
@@ -285,7 +298,7 @@ create policy "admin only: supplier prices" on public.fabric_costs
 
 drop policy if exists "admin only: suppliers" on public.suppliers;
 create policy "admin only: suppliers" on public.suppliers
-  for all using (public.is_admin()) with check (public.is_admin());
+  for all using (public.is_admin() or public.is_sub()) with check (public.is_admin() or public.is_sub());
 
 drop policy if exists "members see fabric types" on public.fabric_types;
 create policy "members see fabric types" on public.fabric_types
@@ -309,10 +322,10 @@ create policy "admin removes sales" on public.sales
 
 drop policy if exists "admin sees orders" on public.orders;
 create policy "admin sees orders" on public.orders
-  for select using (public.is_admin());
+  for select using (public.can_manage_fabric(fabric_id));
 drop policy if exists "admin adds orders" on public.orders;
 create policy "admin adds orders" on public.orders
-  for insert with check (public.is_admin() and status = 'open');
+  for insert with check (public.can_manage_fabric(fabric_id) and status = 'open');
 
 -- Fabric photos: only the admin saves them; staff see the photos of their own branch's fabrics
 -- (the check on public.fabrics follows the "members see fabrics" rule above).
@@ -329,14 +342,44 @@ create policy "fabric photos: staff see their branch" on storage.objects
     bucket_id = 'fabric-photos' and exists (select 1 from public.fabrics f where f.photo = storage.objects.name)
   );
 
+-- A sub-admin saves and removes photos of their own branch's fabrics (files are named <fabric id>/<name>.jpg).
+drop policy if exists "fabric photos: sub-admin" on storage.objects;
+create policy "fabric photos: sub-admin" on storage.objects
+  for all to authenticated using (
+    bucket_id = 'fabric-photos' and public.is_sub()
+    and exists (select 1 from public.fabrics f where f.id::text = split_part(storage.objects.name, '/', 1) and f.branch = public.my_branch())
+  ) with check (
+    bucket_id = 'fabric-photos' and public.is_sub()
+    and exists (select 1 from public.fabrics f where f.id::text = split_part(storage.objects.name, '/', 1) and f.branch = public.my_branch())
+  );
+
+-- The only fabric details a sub-admin may change: reorder level, supplier and photo.
+create or replace function public.manage_fabric(fabric uuid, reorder_level numeric, supplier text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not can_manage_fabric(fabric) then raise exception 'Only the admin or that branch''s sub-admin can change this'; end if;
+  update fabrics set reorder = greatest(0, coalesce(reorder_level, reorder)), supplier_id = coalesce(supplier, supplier_id) where id = fabric;
+end;
+$$;
+create or replace function public.set_fabric_photo(fabric uuid, path text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not can_manage_fabric(fabric) then raise exception 'Only the admin or that branch''s sub-admin can change this'; end if;
+  if path <> '' and split_part(path, '/', 1) <> fabric::text then raise exception 'That photo belongs to another fabric'; end if;
+  update fabrics set photo = path where id = fabric;
+end;
+$$;
+
 -- Actions that change stock (run as one step, admin only) ------------------------------
 create or replace function public.review_entry(entry_id uuid, ok boolean) returns void
 language plpgsql security definer set search_path = public as $$
 declare e entries;
 begin
-  if not is_admin() then raise exception 'Only the admin can check entries'; end if;
+  if not (is_admin() or is_sub()) then raise exception 'Only the admin can check entries'; end if;
   select * into e from entries where id = entry_id and status = 'waiting' for update;
   if not found then raise exception 'This entry was already checked'; end if;
+  if not can_manage_fabric(e.fabric_id) then raise exception 'That entry is from another branch'; end if;
+  if e."by" = auth.uid() and not is_admin() then raise exception 'Someone else has to check your own entries'; end if;
   update entries set status = case when ok then 'approved' else 'rejected' end where id = entry_id;
   if ok then
     update fabrics
@@ -362,9 +405,10 @@ create or replace function public.receive_order(order_id uuid) returns void
 language plpgsql security definer set search_path = public as $$
 declare o orders;
 begin
-  if not is_admin() then raise exception 'Only the admin can receive orders'; end if;
+  if not (is_admin() or is_sub()) then raise exception 'Only the admin can receive orders'; end if;
   select * into o from orders where id = order_id and status = 'open' for update;
   if not found then raise exception 'This order was already received'; end if;
+  if not can_manage_fabric(o.fabric_id) then raise exception 'That order is from another branch'; end if;
   update orders set status = 'received' where id = order_id;
   update fabrics set qty = qty + o.qty where id = o.fabric_id;
 end;
@@ -436,7 +480,9 @@ $$;
 create or replace function public.set_password(person uuid, new_password text) returns void
 language plpgsql security definer set search_path = public, extensions as $$
 begin
-  if not public.is_admin() then raise exception 'Only the admin can set passwords'; end if;
+  -- A sub-admin only for input users in their own branch: never for the admin, another sub-admin or themselves.
+  if not (public.is_admin() or (public.is_sub() and exists (select 1 from profiles where id = person and role = 'input' and branch = public.my_branch())))
+    then raise exception 'Only the admin can set passwords'; end if;
   if length(coalesce(new_password, '')) < 8 then raise exception 'The password needs at least 8 characters'; end if;
   if not exists (select 1 from profiles where id = person) then raise exception 'That person was not found'; end if;
   update auth.users
@@ -525,8 +571,10 @@ grant execute on function public.reset_password(text, text, text) to anon, authe
 
 -- Helpers used by the rules above: not callable by visitors.
 revoke execute on function public.fabric_barcode(), public.handle_new_user() from public, anon, authenticated;
-revoke execute on function public.is_admin(), public.is_member(), public.my_branch(), public.can_use_fabric(uuid) from public, anon;
-grant execute on function public.is_admin(), public.is_member(), public.my_branch(), public.can_use_fabric(uuid) to authenticated;
+revoke execute on function public.is_admin(), public.is_member(), public.is_sub(), public.my_branch(), public.can_use_fabric(uuid),
+  public.can_manage_fabric(uuid), public.manage_fabric(uuid, numeric, text), public.set_fabric_photo(uuid, text) from public, anon;
+grant execute on function public.is_admin(), public.is_member(), public.is_sub(), public.my_branch(), public.can_use_fabric(uuid),
+  public.can_manage_fabric(uuid), public.manage_fabric(uuid, numeric, text), public.set_fabric_photo(uuid, text) to authenticated;
 
 -- Table access: signed-in people only, and the rules above decide which rows. Visitors get nothing.
 revoke all on public.profiles, public.fabrics, public.fabric_costs, public.suppliers, public.entries,

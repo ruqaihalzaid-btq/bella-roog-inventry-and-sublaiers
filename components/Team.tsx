@@ -7,7 +7,10 @@ import Backup from "./Backup";
 import { remote } from "@/lib/remote";
 import { Dialog, Icon, Swatch } from "./ui";
 
-export default function Team({ notify }: { notify: (m: string) => void }) {
+/** For the admin, and for a sub-admin (their branch: entries, staff passwords and backup). */
+export default function Team({ notify, me }: { notify: (m: string) => void; me: Person }) {
+  const isAdmin = me.role === "admin";
+  const [changing, setChanging] = useState("");
   const { all: s, d, auth } = useStore();
   const [inviting, setInviting] = useState(false);
   const [removing, setRemoving] = useState("");
@@ -39,8 +42,9 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
   }, []);
 
   const admins = new Set(s.people.filter((p) => p.role === "admin").map((p) => p.id));
-  const fromUsers = s.entries.filter((e) => !admins.has(e.by));
-  const reqs = s.requests.filter((r) => !admins.has(r.by));
+  // A sub-admin checks other people's entries only, and no suggestions.
+  const fromUsers = s.entries.filter((e) => !admins.has(e.by) && (isAdmin || e.by !== me.id));
+  const reqs = isAdmin ? s.requests.filter((r) => !admins.has(r.by)) : [];
   // Entries and fabric requests share one queue, oldest waiting first.
   type Item = { at: number; id: string; kind: "entry" | "request"; status: string };
   const items: Item[] = [
@@ -53,7 +57,7 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
     const at = Math.max(0, ...s.entries.filter((x) => x.by === id).map((x) => x.at), ...s.requests.filter((x) => x.by === id).map((x) => x.at));
     return at ? `Last entry ${fmtWhen(at, now).toLowerCase()}` : "No entries yet";
   };
-  const newPeople = s.people.filter((p) => p.role === "pending");
+  const newPeople = isAdmin ? s.people.filter((p) => p.role === "pending") : [];
   // People who can work here first; anyone without access last.
   const team = s.people.filter((p) => p.role !== "pending").sort((a, b) => Number(a.role === "rejected") - Number(b.role === "rejected"));
   const toCheck = newPeople.length + waiting.length;
@@ -197,13 +201,13 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
     <>
       <header className="head">
         <div>
-          <div className="eyebrow">Admin settings</div>
+          <div className="eyebrow">{isAdmin ? "Admin settings" : `Sub-admin · ${BRANCHES[me.branch].flag} ${BRANCHES[me.branch].name}`}</div>
           <h1>Team &amp; access</h1>
           <div className="ar">الفريق والصلاحيات</div>
         </div>
-        <button className="btn" onClick={() => (auth.shared ? setInviting(!inviting) : notify("In the demo the seats are fixed. Connect the shared database to invite people."))}>
+        {isAdmin && <button className="btn" onClick={() => (auth.shared ? setInviting(!inviting) : notify("In the demo the seats are fixed. Connect the shared database to invite people."))}>
           <Icon name="plus" size={18} /> Invite user
-        </button>
+        </button>}
       </header>
 
       <section className="panel" aria-label="Waiting for your approval">
@@ -214,7 +218,7 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
         {newPeople.map(personRow)}
         {waiting.map(row)}
         {toCheck === 0 && (
-          <div className="empty">Nothing waiting. New users, and the entries, fabrics and changes your staff send, show up here to approve or reject.</div>
+          <div className="empty">{isAdmin ? "Nothing waiting. New users, and the entries, fabrics and changes your staff send, show up here to approve or reject." : "Nothing waiting. Fabric used and received by your branch's staff shows up here to approve or reject. The admin checks your own entries."}</div>
         )}
         {reviewed.length > 0 && (
           <>
@@ -249,7 +253,7 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
         </section>
       )}
 
-      {auth.shared && <Backup notify={notify} />}
+      {auth.shared && <Backup notify={notify} branch={isAdmin ? null : me.branch} />}
 
       <section className="people" aria-label="People">
         {team.map((p, i) => (
@@ -262,23 +266,40 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
               </div>
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-              <span className={p.role === "rejected" ? "pill rejected" : "pill"}>{p.role === "admin" ? "Admin" : p.role === "input" ? "Input only" : "No access"}</span>
+              <span className={p.role === "rejected" ? "pill rejected" : "pill"}>{p.role === "admin" ? "Admin" : p.role === "sub" ? "Sub-admin" : p.role === "input" ? "Input only" : "No access"}</span>
               <span className="meta">{p.role === "admin" ? "Owner" : lastSeen(p.id)}</span>
             </div>
             <div className="meta">
               {p.role === "admin"
                 ? "Full access to both branches: stock, prices, sales, suppliers, orders and team."
+                : p.role === "sub"
+                  ? `Manages ${BRANCHES[p.branch].name}: everything an input user does, plus approving entries, suppliers, orders, reorder levels, photos, staff passwords and backup.`
                 : p.role === "input"
                   ? `Works in ${BRANCHES[p.branch].name}: records sales in ${BRANCHES[p.branch].cur}, fabric used and received, suggests new fabrics and changes, and sees ${BRANCHES[p.branch].name} stock.`
                   : "Can't see or record anything until you give access."}
             </div>
-            {p.role !== "admin" && branchPick(p)}
-            {p.role === "rejected" && (
+            {isAdmin && p.role !== "admin" && branchPick(p)}
+            {isAdmin && (p.role === "input" || p.role === "sub") && (
+              <button
+                className={changing === p.id ? "btn red sm" : "btn ghost sm"}
+                onClick={async () => {
+                  if (changing !== p.id) return setChanging(p.id);
+                  setChanging("");
+                  const role = p.role === "sub" ? "input" : "sub";
+                  if (await d({ type: "setRole", id: p.id, role })) notify(role === "sub" ? `${p.name} is now sub-admin for ${BRANCHES[p.branch].name}` : `${p.name} is an input user again`);
+                }}
+              >
+                {changing === p.id
+                  ? p.role === "sub" ? "Tap again to change to input user" : `Tap again: sub-admin for ${BRANCHES[p.branch].name}`
+                  : p.role === "sub" ? "Change to input user" : "Make sub-admin"}
+              </button>
+            )}
+            {isAdmin && p.role === "rejected" && (
               <button className="btn sm" onClick={async () => { if (await d({ type: "setRole", id: p.id, role: "input" })) notify(`${p.name} can now record fabric`); }}>
                 Give access
               </button>
             )}
-            {auth.shared && p.role === "input" && (
+            {auth.shared && isAdmin && (p.role === "input" || p.role === "sub") && (
               <button
                 className={removing === p.id ? "btn red sm" : "btn ghost sm"}
                 onClick={async () => {
@@ -290,7 +311,7 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
                 {removing === p.id ? "Tap again to remove access" : "Remove access"}
               </button>
             )}
-            {auth.shared && p.role !== "admin" && pwFor !== p.id && (
+            {auth.shared && (isAdmin ? p.role !== "admin" : p.role === "input") && pwFor !== p.id && (
               <button className="btn ghost sm" onClick={() => { setPwFor(p.id); setPw(""); setPwErr(""); }}>
                 Set new password
               </button>
@@ -318,20 +339,23 @@ export default function Team({ notify }: { notify: (m: string) => void }) {
       <section className="panel" aria-label="What each role can do">
         <div className="panel-h">
           <h2 className="sec">What each role can do</h2>
+          <span className="eyebrow">Sub-admins: in their own branch only</span>
         </div>
         <table className="perm">
           <thead>
             <tr>
               <th>Action</th>
               <th className="c">Admin</th>
+              <th className="c">Sub-admin</th>
               <th className="c">Input user</th>
             </tr>
           </thead>
           <tbody>
-            {PERMISSIONS.map(([label, a, u]) => (
+            {PERMISSIONS.map(([label, a, sa, u]) => (
               <tr key={label}>
                 <td>{label}</td>
                 <td className="c"><span className={a ? "yes" : "no"}>{a ? "Yes" : "No"}</span></td>
+                <td className="c"><span className={sa ? "yes" : "no"}>{sa ? "Yes" : "No"}</span></td>
                 <td className="c"><span className={u ? "yes" : "no"}>{u ? "Yes" : "No"}</span></td>
               </tr>
             ))}

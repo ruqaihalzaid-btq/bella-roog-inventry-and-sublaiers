@@ -31,6 +31,11 @@ A Next.js app (static export). Switch between **Admin** and **User 1–3** at th
 - **Fabric photos:** in Add fabric and Edit, the admin adds, changes or removes a photo of the fabric. It is
   shrunk to 800 px (which also drops hidden details such as location) and kept in private storage; staff see
   the photos of their own branch only. In the export file, `has_photo` says whether a fabric has one.
+- **Sub-admins:** on Team, the admin (and nobody else) taps **Make sub-admin** on an input user. In their own branch a
+  sub-admin does what an input user does, and also: fabric photos, reorder levels and suppliers of fabrics, approving
+  entries (never their own), suppliers, contacts and orders, new passwords for that branch's input users, and a backup
+  of what they can see. Supplier prices, sales totals, new users, suggestions, types and direct fabric changes stay
+  with the admin. The rules are in `supabase/schema.sql` (`is_sub`, `can_manage_fabric`).
 - **New users:** everyone who signs up waits on Team, under **Waiting for your approval**, together with what staff
   send. The admin picks their branch and taps **Approve** or **Reject**. Rejected people see nothing; the admin can
   still give them access later. A banner on every admin page says when something is waiting.
