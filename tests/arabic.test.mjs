@@ -48,3 +48,10 @@ test("the Arabic keeps the same blanks to fill in", () => {
     assert.match(ar, /[\u0621-\u064a]|^\{0\}/, en);
   }
 });
+test("the second language line is never the same words again", () => {
+  // tr() inside tr.other() or both() would show the Arabic twice.
+  for (const p of PAGES) for (const l of src(`components/${p}.tsx`).split("\n")) {
+    assert.doesNotMatch(l, /(?:tr\.other|both)\([^)]*\btr\("/, `${p}: ${l.trim()}`);
+    if (/titles: Record/.test(l)) assert.doesNotMatch(l, /tr\(/, p);
+  }
+});

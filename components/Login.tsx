@@ -86,7 +86,7 @@ export function Login() {
     }
   };
 
-  const titles: Record<Mode, string> = { in: tr("Sign in"), up: tr("Create account"), forgot: tr("Forgot password") };
+  const titles: Record<Mode, string> = { in: "Sign in", up: "Create account", forgot: "Forgot password" };
   const go = (m: Mode) => { setMode(m); setMsg(null); setPassword(""); setCode(""); };
 
   return (
@@ -129,7 +129,7 @@ export function Login() {
             </label>
           )}
           <label>
-            <span className="label">{both(mode === "forgot" ? tr("New password (at least 8 characters)") : mode === "up" ? tr("Password (at least 8 characters)") : tr("Password"))}</span>
+            <span className="label">{both(mode === "forgot" ? "New password (at least 8 characters)" : mode === "up" ? "Password (at least 8 characters)" : "Password")}</span>
             <input
               className="fld"
               type="password"
@@ -165,8 +165,8 @@ export function Waiting({ name, rejected }: { name: string; rejected?: boolean }
   const tr = useT();
   const { auth } = useStore();
   const text = rejected
-    ? tr("The admin has not given this account access. If you think this is a mistake, speak to the admin.")
-    : tr("Your account is ready. The admin needs to give you access before you can record fabric. This page updates by itself once they do.");
+    ? "The admin has not given this account access. If you think this is a mistake, speak to the admin."
+    : "Your account is ready. The admin needs to give you access before you can record fabric. This page updates by itself once they do.";
   return (
     <Frame>
       <h1 className="auth-h">{tr("Hello, {0}", name)}</h1>
