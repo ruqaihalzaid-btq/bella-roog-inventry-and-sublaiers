@@ -25,9 +25,9 @@ export const UNITS: { id: Unit; name: string; one: string }[] = [
 /** "m", "yd" or "spool", for "per …". */
 export const perUnit = (u: Unit) => UNITS.find((x) => x.id === u)?.one ?? "m";
 /** "159 m · 20 yd · 12 spools": totals of different units are never added together. */
-export function sumByUnit(list: { qty: number; unit: Unit }[]): string {
+export function sumByUnit(list: { qty: number; unit: Unit }[], names?: Record<Unit, string>): string {
   return UNITS.map((u) => [list.filter((x) => x.unit === u.id).reduce((a, x) => a + x.qty, 0), u.id] as const)
-    .filter(([n]) => n > 0).map(([n, u]) => `${fmtQty(Math.round(n * 10) / 10)} ${u}`).join(" · ");
+    .filter(([n]) => n > 0).map(([n, u]) => `${fmtQty(Math.round(n * 10) / 10)} ${names?.[u] ?? u}`).join(" · ");
 }
 
 /** Sales branches. Each has its own stock and currency (both currencies use 3 decimals). */

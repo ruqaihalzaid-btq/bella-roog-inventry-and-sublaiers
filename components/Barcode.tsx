@@ -4,13 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import { cleanCode, ean13Modules, isEan13 } from "@/lib/barcode";
 import { BRANCHES, fmtMoney, perUnit, type Fabric } from "@/lib/data";
 import { Dialog, Icon } from "./ui";
+import { useT } from "@/lib/i18n";
 
 const QUIET_L = 11;
 const QUIET_R = 7;
 
 /** An EAN-13 barcode drawn as SVG, with its number underneath. */
 export function Barcode({ code, height = 56, label }: { code: string; height?: number; label?: string }) {
-  if (!isEan13(code)) return <span className="meta">No barcode yet</span>;
+  const tr = useT();
+  if (!isEan13(code)) return <span className="meta">{tr("No barcode yet")}</span>;
   const { bits, guard } = ean13Modules(code);
   const w = QUIET_L + 95 + QUIET_R;
   const bar = 50;
@@ -26,7 +28,7 @@ export function Barcode({ code, height = 56, label }: { code: string; height?: n
     <text x={x} y={bar + 10} textAnchor="middle" fontSize="10" fontFamily="ui-monospace, Menlo, monospace" letterSpacing="1.6">{t}</text>
   );
   return (
-    <svg className="barcode" viewBox={`0 0 ${w} ${bar + 12}`} height={height} role="img" aria-label={label ?? `Barcode ${code}`} preserveAspectRatio="xMidYMid meet">
+    <svg className="barcode" viewBox={`0 0 ${w} ${bar + 12}`} height={height} role="img" aria-label={label ?? tr("Barcode {0}", code)} preserveAspectRatio="xMidYMid meet">
       <rect x="0" y="0" width={w} height={bar + 12} fill="#fff" />
       <g fill="#000">{rects}</g>
       <g fill="#000">
@@ -82,14 +84,15 @@ const getDetector = (): DetectorCtor | null =>
 export const canUseCamera = () => !!getDetector() && typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
 
 /** Opens the back camera and calls onCode with the first barcode it reads. */
-export function CameraScan({ onCode, onClose, title = "Scan barcode" }: { onCode: (code: string) => void; onClose: () => void; title?: string }) {
+export function CameraScan({ onCode, onClose, title }: { onCode: (code: string) => void; onClose: () => void; title?: string }) {
+  const tr = useT();
   const video = useRef<HTMLVideoElement>(null);
   const found = useRef(onCode);
   found.current = onCode;
   const [err, setErr] = useState("");
   useEffect(() => {
     const Ctor = getDetector();
-    if (!Ctor) return setErr("This browser can't read barcodes with the camera. Type the number instead.");
+    if (!Ctor) return setErr(tr("This browser can't read barcodes with the camera. Type the number instead."));
     let stream: MediaStream | null = null;
     let stop = false;
     const detector = new Ctor({ formats: ["ean_13", "code_128", "ean_8", "upc_a"] });
@@ -109,7 +112,7 @@ export function CameraScan({ onCode, onClose, title = "Scan barcode" }: { onCode
           await new Promise((r) => setTimeout(r, 200));
         }
       } catch {
-        setErr("Camera not available. Allow camera access, or type the number instead.");
+        setErr(tr("Camera not available. Allow camera access, or type the number instead."));
       }
     })();
     return () => {
@@ -118,10 +121,10 @@ export function CameraScan({ onCode, onClose, title = "Scan barcode" }: { onCode
     };
   }, []);
   return (
-    <Dialog title={title} onClose={onClose}>
-      {err ? <div className="err" role="alert">{err}</div> : <video ref={video} className="scan-video" muted playsInline />}
-      <p className="meta" style={{ margin: 0 }}>Hold the barcode inside the frame. It reads by itself.</p>
-      <button type="button" className="btn ghost" onClick={onClose}>Close</button>
+    <Dialog title={title ?? tr("Scan barcode")} onClose={onClose}>
+      {err ? <div className="err" role="alert">{tr(err)}</div> : <video ref={video} className="scan-video" muted playsInline />}
+      <p className="meta" style={{ margin: 0 }}>{tr("Hold the barcode inside the frame. It reads by itself.")}</p>
+      <button type="button" className="btn ghost" onClick={onClose}>{tr("Close")}</button>
     </Dialog>
   );
 }

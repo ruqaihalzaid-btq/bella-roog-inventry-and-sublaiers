@@ -7,8 +7,10 @@ import { fillForm, readCard } from "@/lib/photoText";
 import { useStore } from "@/lib/store";
 import { PhotoReader } from "./PhotoReader";
 import { Dialog, Icon, Swatch } from "./ui";
+import { useT } from "@/lib/i18n";
 
 export default function Suppliers({ notify }: { notify: (m: string) => void }) {
+  const tr = useT();
   const { s, d } = useStore();
   const [shown, setShown] = useState<string | null>(null);
   const [dlg, setDlg] = useState<"add" | Supplier | null>(null);
@@ -24,34 +26,34 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
     const f = s.fabrics.find((x) => x.id === fabricId);
     if (!f || !(n > 0)) return;
     d({ type: "createOrder", fabricId, qty: n });
-    notify(`Order created: ${fmtQty(n)} ${f.unit} of ${f.colour} ${f.name.toLowerCase()}`);
+    notify(tr("Order created: {0} of {1}", `${fmtQty(n)} ${tr.unit(f.unit)}`, tr.short(f)));
   };
 
   return (
     <>
       <header className="head">
         <div>
-          <div className="eyebrow">Workroom sourcing</div>
-          <h1>Suppliers</h1>
-          <div className="ar">الموردون</div>
+          <div className="eyebrow">{tr("Workroom sourcing")}</div>
+          <h1>{tr("Suppliers")}</h1>
+          <div className="ar">{tr.other("Suppliers")}</div>
         </div>
         <div className="acts">
           <button
             className="btn ghost"
             disabled={!s.suppliers.length}
-            title="All suppliers and their contacts, for Excel or Google Sheets"
-            onClick={() => notify(`Saved ${s.suppliers.length} suppliers: ${saveCsv("suppliers", suppliersCsv(s.suppliers))}`)}
+            title={tr("All suppliers and their contacts, for Excel or Google Sheets")}
+            onClick={() => notify(tr("Saved {0} suppliers: {1}", s.suppliers.length, saveCsv("suppliers", suppliersCsv(s.suppliers))))}
           >
-            <Icon name="export" size={18} /> Export file
+            <Icon name="export" size={18} /> {tr("Export file")}
           </button>
           <button className="btn" onClick={() => setDlg("add")}>
-            <Icon name="plus" size={18} /> Add supplier
+            <Icon name="plus" size={18} /> {tr("Add supplier")}
           </button>
         </div>
       </header>
 
       <div className="sup-grid">
-        <section className="cards" aria-label="Suppliers">
+        <section className="cards" aria-label={tr("Suppliers")}>
           {s.suppliers.map((x) => {
             const fabrics = s.fabrics.filter((f) => f.supplierId === x.id);
             const open = s.orders.filter((o) => o.status === "open" && fabrics.some((f) => f.id === o.fabricId)).length;
@@ -64,47 +66,47 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
                     <div className="place">{x.place}</div>
                   </div>
                   {lowOne ? (
-                    <span className="pill low">Needs reorder</span>
+                    <span className="pill low">{tr("Needs reorder")}</span>
                   ) : open ? (
-                    <span className="pill dark">{open} order open</span>
+                    <span className="pill dark">{tr("Open orders: {0}", open)}</span>
                   ) : (
-                    <span className="pill">All stocked</span>
+                    <span className="pill">{tr("All stocked")}</span>
                   )}
                 </div>
                 <div className="tags">
                   {fabrics.map((f) => (
                     <span className="tag" key={f.id}>
                       <Swatch hex={f.hex} small />
-                      {f.colour} {f.name.toLowerCase()}
+                      {tr.short(f)}
                     </span>
                   ))}
                 </div>
                 <dl className="facts">
-                  <div><dt>Lead time</dt><dd>{x.leadTime || "—"}</dd></div>
-                  <div><dt>Min. order</dt><dd>{x.minOrder || "—"}</dd></div>
+                  <div><dt>{tr("Lead time")}</dt><dd>{x.leadTime || "—"}</dd></div>
+                  <div><dt>{tr("Min. order")}</dt><dd>{x.minOrder || "—"}</dd></div>
                 </dl>
                 {shown === x.id && (
                   <div className="contact">
                     {x.contact && <b>{x.contact}</b>}
                     {x.phone && <a href={`tel:${x.phone.replace(/[^+0-9]/g, "")}`} dir="ltr"><Icon name="phone" size={14} /> {x.phone}</a>}
                     {x.email && <a href={`mailto:${x.email}`}><Icon name="mail" size={14} /> {x.email}</a>}
-                    {!x.contact && !x.phone && !x.email && <span>No contact saved yet.</span>}
+                    {!x.contact && !x.phone && !x.email && <span>{tr("No contact saved yet.")}</span>}
                     <button className="btn ghost sm" onClick={() => setDlg(x)}>
-                      <Icon name={x.phone || x.email ? "pen" : "camera"} size={15} /> {x.phone || x.email ? "Edit supplier" : "Add contact"}
+                      <Icon name={x.phone || x.email ? "pen" : "camera"} size={15} /> {x.phone || x.email ? tr("Edit supplier") : tr("Add contact")}
                     </button>
                   </div>
                 )}
                 <div className="row2">
                   <button className="btn ghost sm" aria-expanded={shown === x.id} onClick={() => setShown(shown === x.id ? null : x.id)}>
-                    <Icon name="phone" size={16} /> Contact
+                    <Icon name="phone" size={16} /> {tr("Contact")}
                   </button>
                   <button
                     className="btn sm"
                     disabled={!lowOne}
                     onClick={() => lowOne && order(lowOne.id, lowOne.reorder * 2)}
-                    title={lowOne ? "" : "Nothing below reorder level"}
+                    title={lowOne ? "" : tr("Nothing below reorder level")}
                   >
-                    Reorder
+                    {tr("Reorder")}
                   </button>
                 </div>
               </article>
@@ -113,39 +115,39 @@ export default function Suppliers({ notify }: { notify: (m: string) => void }) {
         </section>
 
         {pick ? (
-          <aside className="alert" aria-label="Reorder needed">
-            <span className="eyebrow" style={{ color: "#f4dede" }}>Needs reorder</span>
+          <aside className="alert" aria-label={tr("Reorder needed")}>
+            <span className="eyebrow" style={{ color: "#f4dede" }}>{tr("Needs reorder")}</span>
             <h2>
-              {pick.colour} {pick.name.toLowerCase()} is running low
+              {tr("{0} is running low", tr.short(pick))}
             </h2>
             <p>
-              {fmtQty(pick.qty)} {pick.unit} left against a reorder level of {pick.reorder} {pick.unit}.
+              {tr("{0} left against a reorder level of {1}.", `${fmtQty(pick.qty)} ${tr.unit(pick.unit)}`, `${pick.reorder} ${tr.unit(pick.unit)}`)}
             </p>
             {needs.length > 1 && (
-              <select value={pick.id} onChange={(e) => setPickId(e.target.value)} aria-label="Fabric to reorder">
+              <select value={pick.id} onChange={(e) => setPickId(e.target.value)} aria-label={tr("Fabric to reorder")}>
                 {needs.map((f) => (
-                  <option key={f.id} value={f.id}>{f.colour} {f.name.toLowerCase()}</option>
+                  <option key={f.id} value={f.id}>{tr.short(f)}</option>
                 ))}
               </select>
             )}
             <div className="box">
-              <div><span>Supplier</span><b>{sup?.name}</b></div>
+              <div><span>{tr("Supplier")}</span><b>{sup?.name}</b></div>
               <div>
-                <label htmlFor="po-qty">Quantity ({pick.unit})</label>
+                <label htmlFor="po-qty">{tr("Quantity ({0})", tr.unit(pick.unit))}</label>
                 <input id="po-qty" type="number" min="1" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} />
               </div>
-              <div><span>Expected</span><b>{sup?.leadTime}</b></div>
-              <div><span>Estimated cost</span><b>KWD [total]</b></div>
+              <div><span>{tr("Expected")}</span><b>{sup?.leadTime}</b></div>
+              {pick.cost > 0 && Number(qty) > 0 && <div><span>{tr("Estimated cost")}</span><b>{tr.money(pick.cost * Number(qty), pick.branch)}</b></div>}
             </div>
             <button className="btn light" disabled={!(Number(qty) > 0)} onClick={() => order(pick.id, Number(qty))}>
-              Create purchase order
+              {tr("Create purchase order")}
             </button>
           </aside>
         ) : (
-          <aside className="alert calm" aria-label="Reorders">
-            <h2>Nothing to reorder</h2>
-            <p>Every fabric is above its reorder level or already on order.</p>
-            <a className="btn light" href="#orders">See orders</a>
+          <aside className="alert calm" aria-label={tr("Reorders")}>
+            <h2>{tr("Nothing to reorder")}</h2>
+            <p>{tr("Every fabric is above its reorder level or already on order.")}</p>
+            <a className="btn light" href="#orders">{tr("See orders")}</a>
           </aside>
         )}
       </div>
@@ -163,6 +165,7 @@ export function SupplierForm({ x, onClose, notify, onAdded }: {
   /** Called with the name of a supplier that was just added. */
   onAdded?: (name: string) => void;
 }) {
+  const tr = useT();
   const { all, d } = useStore();
   const [f, setF] = useState<SupplierFields>(
     x ? { name: x.name, place: real(x.place), leadTime: real(x.leadTime), minOrder: real(x.minOrder), contact: x.contact, phone: x.phone, email: x.email } : BLANK,
@@ -175,7 +178,7 @@ export function SupplierForm({ x, onClose, notify, onAdded }: {
   const err = checkSupplier(f);
   const set = (k: keyof SupplierFields) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   return (
-    <Dialog title={x ? "Edit supplier" : "Add supplier"} onClose={onClose}>
+    <Dialog title={x ? tr("Edit supplier") : tr("Add supplier")} onClose={onClose}>
       <form
         style={{ display: "grid", gap: 12 }}
         noValidate
@@ -189,39 +192,40 @@ export function SupplierForm({ x, onClose, notify, onAdded }: {
           const saved = await d(x ? { type: "editSupplier", id: x.id, supplier } : { type: "addSupplier", supplier });
           setBusy(false);
           if (!saved) return; // the form stays open, nothing typed is lost
-          notify(x ? "Supplier updated" : `${supplier.name} added`);
+          notify(x ? tr("Supplier updated") : tr("{0} added", supplier.name));
           onClose();
         }}
       >
         <PhotoReader
-          what="Read business card"
-          hint="Take a photo of the supplier's card or invoice header. It fills in the contact details."
+          lang={tr.lang}
+          what={tr("Read business card")}
+          hint={tr("Take a photo of the supplier's card or invoice header. It fills in the contact details.")}
           onLines={(lines) => {
             const r = readCard(lines);
             const last = lastPhoto.current;
             lastPhoto.current = r;
             setF((o) => fillForm(o, BLANK, last, r));
-            return [r.name && "name", r.contact && "contact person", r.phone && "phone", r.email && "email", r.place && "address"].filter((v): v is string => !!v);
+            return [r.name && tr("name"), r.contact && tr("contact person"), r.phone && tr("phone"), r.email && tr("email"), r.place && tr("address")].filter((v): v is string => !!v);
           }}
         />
-        <label><span className="label">Supplier name</span><input className="fld" dir="auto" value={f.name} onChange={set("name")} maxLength={80} /></label>
-        <label><span className="label">Contact person (optional)</span><input className="fld" dir="auto" value={f.contact} onChange={set("contact")} maxLength={80} /></label>
+        <label><span className="label">{tr("Supplier name")}</span><input className="fld" dir="auto" value={f.name} onChange={set("name")} maxLength={80} /></label>
+        <label><span className="label">{tr("Contact person (optional)")}</span><input className="fld" dir="auto" value={f.contact} onChange={set("contact")} maxLength={80} /></label>
         <div className="grid2">
-          <label><span className="label">Telephone number</span><input className="fld" type="tel" dir="ltr" value={f.phone} onChange={set("phone")} placeholder="+965" maxLength={40} /></label>
-          <label><span className="label">Email</span><input className="fld" type="email" dir="ltr" value={f.email} onChange={set("email")} maxLength={120} /></label>
+          <label><span className="label">{tr("Telephone number")}</span><input className="fld" type="tel" dir="ltr" value={f.phone} onChange={set("phone")} placeholder="+965" maxLength={40} /></label>
+          <label><span className="label">{tr("Email")}</span><input className="fld" type="email" dir="ltr" value={f.email} onChange={set("email")} maxLength={120} /></label>
         </div>
-        <label><span className="label">Address</span><input className="fld" dir="auto" value={f.place} onChange={set("place")} placeholder="Street, area, city, country" maxLength={120} /></label>
+        <label><span className="label">{tr("Address")}</span><input className="fld" dir="auto" value={f.place} onChange={set("place")} placeholder={tr("Street, area, city, country")} maxLength={120} /></label>
         <div className="grid2">
-          <label><span className="label">Lead time</span><input className="fld" value={f.leadTime} onChange={set("leadTime")} placeholder="3 weeks" maxLength={60} /></label>
-          <label><span className="label">Minimum order</span><input className="fld" value={f.minOrder} onChange={set("minOrder")} placeholder="50 m" maxLength={60} /></label>
+          <label><span className="label">{tr("Lead time")}</span><input className="fld" value={f.leadTime} onChange={set("leadTime")} placeholder={tr("3 weeks")} maxLength={60} /></label>
+          <label><span className="label">{tr("Minimum order")}</span><input className="fld" value={f.minOrder} onChange={set("minOrder")} placeholder={tr("50 m")} maxLength={60} /></label>
         </div>
-        {tried && err && <div className="err" role="alert">{err}</div>}
+        {tried && err && <div className="err" role="alert">{tr(err)}</div>}
         <div className="row2 save-row">
-          <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
-          <button className="btn" disabled={busy}>{busy ? "Saving…" : x ? "Save" : "Add supplier"}</button>
+          <button type="button" className="btn ghost" onClick={onClose}>{tr("Cancel")}</button>
+          <button className="btn" disabled={busy}>{busy ? tr("Saving…") : x ? tr("Save") : tr("Add supplier")}</button>
         </div>
         {x && (inUse > 0 ? (
-          <p className="hint">To remove this supplier, first remove its {inUse === 1 ? "fabric" : `${inUse} fabrics`} (both branches count).</p>
+          <p className="hint">{tr("To remove this supplier, first remove its fabrics ({0} in both branches).", inUse)}</p>
         ) : (
           <button
             type="button"
@@ -229,11 +233,11 @@ export function SupplierForm({ x, onClose, notify, onAdded }: {
             onClick={() => {
               if (!sure) return setSure(true);
               d({ type: "deleteSupplier", id: x.id });
-              notify("Supplier removed");
+              notify(tr("Supplier removed"));
               onClose();
             }}
           >
-            {sure ? "Tap again to remove this supplier" : "Remove supplier"}
+            {sure ? tr("Tap again to remove this supplier") : tr("Remove supplier")}
           </button>
         ))}
       </form>

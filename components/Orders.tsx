@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 import { fmtQty, fmtWhen } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { Swatch } from "./ui";
+import { useT } from "@/lib/i18n";
 
 export default function Orders({ notify }: { notify: (m: string) => void }) {
+  const tr = useT();
   const { s, d } = useStore();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -25,10 +27,10 @@ export default function Orders({ notify }: { notify: (m: string) => void }) {
         <Swatch hex={f?.hex ?? "#ccc"} small />
         <div className="what">
           <b>
-            {f ? `${f.name} · ${f.colour}` : "Removed fabric"} — {fmtQty(o.qty)} {f?.unit ?? "m"}
+            {f ? tr.fab(f) : tr("Removed fabric")} — {fmtQty(o.qty)} {tr.unit(f?.unit ?? "m")}
           </b>
           <span>
-            {sup?.name} · ordered {fmtWhen(o.at, now).toLowerCase()}
+            {sup?.name} · {tr("ordered {0}", tr.when(o.at, now).toLowerCase())}
           </span>
         </div>
         {o.status === "open" ? (
@@ -37,13 +39,13 @@ export default function Orders({ notify }: { notify: (m: string) => void }) {
             disabled={!f}
             onClick={() => {
               d({ type: "receiveOrder", id: o.id });
-              notify(`${fmtQty(o.qty)} ${f?.unit} added to ${f?.colour}`);
+              notify(tr("{0} added to {1}", `${fmtQty(o.qty)} ${tr.unit(f?.unit ?? "m")}`, f ? tr.short(f) : ""));
             }}
           >
-            Mark received
+            {tr("Mark received")}
           </button>
         ) : (
-          <span className="pill">Received</span>
+          <span className="pill">{tr("Received")}</span>
         )}
       </div>
     );
@@ -53,23 +55,23 @@ export default function Orders({ notify }: { notify: (m: string) => void }) {
     <>
       <header className="head">
         <div>
-          <div className="eyebrow">Purchasing</div>
-          <h1>Orders</h1>
-          <div className="ar">الطلبات</div>
+          <div className="eyebrow">{tr("Purchasing")}</div>
+          <h1>{tr("Orders")}</h1>
+          <div className="ar">{tr.other("Orders")}</div>
         </div>
-        <a className="btn" href="#suppliers">New order</a>
+        <a className="btn" href="#suppliers">{tr("New order")}</a>
       </header>
-      <section className="panel" aria-label="Open orders">
+      <section className="panel" aria-label={tr("Open orders")}>
         <div className="panel-h">
-          <h2 className="sec">Open</h2>
-          <span className="eyebrow">{open.length} waiting for delivery</span>
+          <h2 className="sec">{tr("Open")}</h2>
+          <span className="eyebrow">{tr("{0} waiting for delivery", open.length)}</span>
         </div>
-        {open.length ? open.map((o) => <Row key={o.id} id={o.id} />) : <div className="empty">No open orders.</div>}
+        {open.length ? open.map((o) => <Row key={o.id} id={o.id} />) : <div className="empty">{tr("No open orders.")}</div>}
       </section>
       {done.length > 0 && (
-        <section className="panel" aria-label="Received orders">
+        <section className="panel" aria-label={tr("Received orders")}>
           <div className="panel-h">
-            <h2 className="sec">Received</h2>
+            <h2 className="sec">{tr("Received")}</h2>
           </div>
           {done.map((o) => <Row key={o.id} id={o.id} />)}
         </section>

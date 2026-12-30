@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { StoreProvider, useStore } from "@/lib/store";
 import { Icon, LOGO, Toast } from "./ui";
+import { useT } from "@/lib/i18n";
 import Inventory from "./Inventory";
 import Suppliers from "./Suppliers";
 import Orders from "./Orders";
@@ -26,6 +27,7 @@ function readHash(): View | "" {
 }
 
 function Shell() {
+  const tr = useT();
   const { s, all, branch, d, auth, error, clearError, loaded } = useStore();
   const [hash, setView] = useState<View | "">("");
   const [toast, setToast] = useState("");
@@ -38,6 +40,12 @@ function Shell() {
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
+
+  // The whole page reads in the chosen direction, windows included.
+  useEffect(() => {
+    document.documentElement.lang = tr.lang;
+    document.documentElement.dir = tr.lang === "ar" ? "rtl" : "ltr";
+  }, [tr.lang]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -65,35 +73,45 @@ function Shell() {
   const openOrders = s.orders.filter((o) => o.status === "open").length;
   const pendingPeople = s.people.filter((p) => p.role === "pending").length;
 
+  // Staff change the language on their own page; here is the same button for the admin pages.
+  const language = manages && view !== "entry" && (
+    <button type="button" className="btn ghost sm" lang={tr.lang === "ar" ? "en" : "ar"} onClick={() => d({ type: "setLang", lang: tr.lang === "ar" ? "en" : "ar" })}>
+      {tr.lang === "ar" ? "English" : "العربية"}
+    </button>
+  );
   const who = auth.shared ? (
     <div className="me">
       <span>
-        <b>{me.name}</b> · {isAdmin ? "Admin" : `${isSub ? "Sub-admin · " : ""}${BRANCHES[me.branch].flag} ${BRANCHES[me.branch].name}`}
+        <b>{me.name}</b> · {isAdmin ? tr("Admin") : `${isSub ? `${tr("Sub-admin")} · ` : ""}${BRANCHES[me.branch].flag} ${tr.branch(me.branch)}`}
       </span>
+      {language}
       <RecoveryButton />
       <button className="btn ghost sm" onClick={auth.signOut}>
-        Sign out
+        {tr("Sign out")}
       </button>
     </div>
   ) : (
-    <div className="who" role="group" aria-label="Signed in as">
-      <span>Demo · signed in as</span>
+    <div className="who" role="group" aria-label={tr("Signed in as")}>
+      <span>{tr("Demo · signed in as")}</span>
       <div className="whos">
         {s.people.map((p) => (
           <button key={p.id} type="button" aria-pressed={s.userId === p.id} onClick={() => d({ type: "setUser", userId: p.id })} title={p.name}>
-            {p.role === "admin" ? "Admin" : `${p.name.replace(/[[\]]/g, "")} ${BRANCHES[p.branch].flag}`}
+            {p.role === "admin" ? tr("Admin") : `${p.name.replace(/[[\]]/g, "")} ${BRANCHES[p.branch].flag}`}
           </button>
         ))}
       </div>
+      {language}
     </div>
   );
 
   const teamCount = waiting + pendingPeople;
+  const newUsers = pendingPeople === 1 ? tr("1 new user") : tr("{0} new users", pendingPeople);
+  const fromStaff = waiting === 1 ? tr("1 entry from staff") : tr("{0} entries from staff", waiting);
 
   return (
     <div className="shell">
       {manages && (
-        <nav className="nav" aria-label="Main">
+        <nav className="nav" aria-label={tr("Main")}>
           <div className="brand">
             <img src={LOGO} alt="Bella Roog — reflect who you are" width={140} height={140} />
             <span>بيلا روج بوتيك</span>
@@ -102,9 +120,9 @@ function Shell() {
             {views.map((v) => (
               <a key={v} href={`#${v}`} aria-current={view === v ? "page" : undefined}>
                 <Icon name={v === "entry" ? "pen" : v} />
-                {LABELS[v]}
-                {v === "team" && teamCount > 0 && <span className="count" aria-label={`${teamCount} things to check`}>{teamCount}</span>}
-                {v === "orders" && openOrders > 0 && <span className="count" aria-label={`${openOrders} open orders`}>{openOrders}</span>}
+                {tr(LABELS[v])}
+                {v === "team" && teamCount > 0 && <span className="count" aria-label={tr("{0} things to check", teamCount)}>{teamCount}</span>}
+                {v === "orders" && openOrders > 0 && <span className="count" aria-label={tr("{0} open orders", openOrders)}>{openOrders}</span>}
               </a>
             ))}
           </div>
@@ -119,10 +137,10 @@ function Shell() {
           {who}
         </div>
         {isAdmin && (
-          <div className="branches" role="group" aria-label="Branch">
+          <div className="branches" role="group" aria-label={tr("Branch")}>
             {BRANCH_IDS.map((b) => (
               <button key={b} type="button" aria-pressed={branch === b} onClick={() => d({ type: "viewBranch", branch: b })}>
-                <span aria-hidden="true">{BRANCHES[b].flag}</span> {BRANCHES[b].name} <small>{BRANCHES[b].cur}</small>
+                <span aria-hidden="true">{BRANCHES[b].flag}</span> {tr.branch(b)} <small>{tr.cur(b)}</small>
               </button>
             ))}
           </div>
@@ -130,10 +148,10 @@ function Shell() {
         {manages && view !== "team" && teamCount > 0 && (
           <a className="todo" href="#team">
             <span>
-              <b>Waiting for your approval:</b>{" "}
-              {[pendingPeople && `${pendingPeople} new user${pendingPeople === 1 ? "" : "s"}`, waiting && `${waiting} ${waiting === 1 ? "entry" : "entries"} from staff`].filter(Boolean).join(" and ")}
+              <b>{tr("Waiting for your approval:")}</b>{" "}
+              {pendingPeople && waiting ? tr("{0} and {1}", newUsers, fromStaff) : pendingPeople ? newUsers : fromStaff}
             </span>
-            <span className="go">Review</span>
+            <span className="go">{tr("Review")}</span>
           </a>
         )}
         {!manages || view === "entry" ? (
@@ -150,7 +168,7 @@ function Shell() {
           <Team notify={notify} me={me} />
         )}
       </main>
-      {error ? <Toast msg={error} onDone={clearError} bad /> : toast && <Toast msg={toast} onDone={clear} />}
+      {error ? <Toast msg={tr.err(error)} onDone={clearError} bad /> : toast && <Toast msg={toast} onDone={clear} />}
     </div>
   );
 }

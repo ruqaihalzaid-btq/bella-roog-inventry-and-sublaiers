@@ -31,6 +31,9 @@ A Next.js app (static export). Switch between **Admin** and **User 1–3** at th
 - **Fabric photos:** in Add fabric and Edit, the admin adds, changes or removes a photo of the fabric. It is
   shrunk to 800 px (which also drops hidden details such as location) and kept in private storage; staff see
   the photos of their own branch only. In the export file, `has_photo` says whether a fabric has one.
+- **Languages:** every page works in English and Arabic (right to left), with the **العربية / English** button at the
+  top; the choice is remembered on that device. Staff entry wording is in `components/Entry.tsx`, everything else in
+  `lib/ar.ts` (the key is the English wording). `tests/arabic.test.mjs` fails if new wording has no Arabic.
 - **Sub-admins:** on Team, the admin (and nobody else) taps **Make sub-admin** on an input user. In their own branch a
   sub-admin does what an input user does, and also: fabric photos, reorder levels and suppliers of fabrics, approving
   entries (never their own), suppliers, contacts and orders, new passwords for that branch's input users, and a backup

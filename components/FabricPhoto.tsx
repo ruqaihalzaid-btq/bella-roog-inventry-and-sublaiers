@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Fabric } from "@/lib/data";
 import { shrinkPhoto } from "@/lib/photo";
 import { Dialog, Icon, Swatch } from "./ui";
+import { useT } from "@/lib/i18n";
 
 /** The fabric's photo, or its colour swatch when there is none (or it can't load). */
 export function FabricPic({ f }: { f: Pick<Fabric, "photo" | "hex"> }) {
@@ -15,18 +16,19 @@ export function FabricPic({ f }: { f: Pick<Fabric, "photo" | "hex"> }) {
 
 /** The photo in the list; tap to see it large. */
 export function FabricPicButton({ f }: { f: Fabric }) {
+  const tr = useT();
   const [open, setOpen] = useState(false);
   if (!f.photo) return <Swatch hex={f.hex} />;
-  const name = `${f.colour} ${f.name.toLowerCase()}`;
+  const name = tr.short(f);
   return (
     <>
-      <button type="button" className="fpic-btn" onClick={() => setOpen(true)} aria-label={`See photo of ${name}`}>
+      <button type="button" className="fpic-btn" onClick={() => setOpen(true)} aria-label={tr("See photo of {0}", name)}>
         <FabricPic f={f} />
       </button>
       {open && (
         <Dialog title={name} onClose={() => setOpen(false)}>
-          <img className="fpic-big" src={f.photo} alt={`Photo of ${name}`} />
-          <button type="button" className="btn ghost" onClick={() => setOpen(false)}>Close</button>
+          <img className="fpic-big" src={f.photo} alt={tr("Photo of {0}", name)} />
+          <button type="button" className="btn ghost" onClick={() => setOpen(false)}>{tr("Close")}</button>
         </Dialog>
       )}
     </>
@@ -35,20 +37,21 @@ export function FabricPicButton({ f }: { f: Fabric }) {
 
 /** Take, choose, change or remove a fabric's photo. The value is what to show; "" is no photo. */
 export function PhotoField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const tr = useT();
   const input = useRef<HTMLInputElement>(null);
   const [err, setErr] = useState("");
   return (
-    <div role="group" aria-label="Fabric photo">
-      <span className="label">Fabric photo (optional)</span>
+    <div role="group" aria-label={tr("Fabric photo")}>
+      <span className="label">{tr("Fabric photo (optional)")}</span>
       <div className="photo-row">
-        {value && <img className="fpic-form" src={value} alt="Fabric photo" />}
+        {value && <img className="fpic-form" src={value} alt={tr("Fabric photo")} />}
         <div className="photo-acts">
           <button type="button" className="btn ghost sm" onClick={() => input.current?.click()}>
-            <Icon name="camera" size={16} /> {value ? "Change photo" : "Add photo"}
+            <Icon name="camera" size={16} /> {value ? tr("Change photo") : tr("Add photo")}
           </button>
           {value && (
             <button type="button" className="btn ghost sm" onClick={() => onChange("")}>
-              <Icon name="trash" size={16} /> Remove photo
+              <Icon name="trash" size={16} /> {tr("Remove photo")}
             </button>
           )}
         </div>
@@ -58,7 +61,7 @@ export function PhotoField({ value, onChange }: { value: string; onChange: (v: s
         type="file"
         accept="image/*"
         hidden
-        aria-label="Fabric photo"
+        aria-label={tr("Fabric photo")}
         onChange={async (e) => {
           const file = e.target.files?.[0];
           e.target.value = "";
@@ -67,11 +70,11 @@ export function PhotoField({ value, onChange }: { value: string; onChange: (v: s
             setErr("");
             onChange(await shrinkPhoto(file));
           } catch {
-            setErr("This photo can't be opened. Try a JPG or PNG.");
+            setErr(tr("This photo can't be opened. Try a JPG or PNG."));
           }
         }}
       />
-      {err && <div className="err" role="alert">{err}</div>}
+      {err && <div className="err" role="alert">{tr(err)}</div>}
     </div>
   );
 }

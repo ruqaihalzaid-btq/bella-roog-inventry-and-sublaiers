@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import type { Status } from "@/lib/data";
+import { useT } from "@/lib/i18n";
 
 export const LOGO = "./logo.png";
 
@@ -39,7 +40,8 @@ export function Swatch({ hex, small }: { hex: string; small?: boolean }) {
 
 const statusText: Record<Status, string> = { ok: "In stock", low: "Low stock", out: "Out of stock", order: "On order" };
 export function StatusPill({ s }: { s: Status }) {
-  return <span className={`pill ${s}`}>{statusText[s]}</span>;
+  const tr = useT();
+  return <span className={`pill ${s}`}>{tr(statusText[s])}</span>;
 }
 
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
@@ -82,10 +84,11 @@ export function Toast({ msg, onDone, bad }: { msg: string; onDone: () => void; b
 
 /** A price with a tag icon: "sale" in ink, "supplier" in muted text. */
 export function Price({ kind, text }: { kind: "sale" | "supplier"; text: string }) {
+  const tr = useT();
   return (
     <span className={`price ${kind}`}>
       <Icon name="tag" size={14} stroke={1.8} />
-      <span className="sr">{kind === "sale" ? "Sale price" : "Supplier price"}</span>
+      <span className="sr">{kind === "sale" ? tr("Sale price") : tr("Supplier price")}</span>
       {text}
     </span>
   );

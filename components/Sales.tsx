@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { BRANCHES, BRANCH_IDS, checkMoney, fmtMoney, fmtWhen, type Branch, type Sale } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { Dialog, Icon } from "./ui";
+import { useT } from "@/lib/i18n";
 
 const startOfDay = (t: number) => new Date(new Date(t).setHours(0, 0, 0, 0)).getTime();
 const startOfMonth = (t: number) => {
@@ -13,6 +14,7 @@ const startOfMonth = (t: number) => {
 const sum = (xs: Sale[]) => Math.round(xs.reduce((a, x) => a + x.amount, 0) * 1000) / 1000;
 
 export default function Sales({ notify }: { notify: (m: string) => void }) {
+  const tr = useT();
   const { all, branch, d } = useStore();
   const [now, setNow] = useState(() => Date.now());
   const [adding, setAdding] = useState(false);
@@ -35,51 +37,51 @@ export default function Sales({ notify }: { notify: (m: string) => void }) {
     };
   };
   const list = all.sales.filter((x) => x.branch === branch).sort((a, b) => b.at - a.at).slice(0, 30);
-  const who = (id: string) => all.people.find((p) => p.id === id)?.name ?? "Removed user";
+  const who = (id: string) => all.people.find((p) => p.id === id)?.name ?? tr("Removed user");
   const B = BRANCHES[branch];
 
   return (
     <>
       <header className="head">
         <div>
-          <div className="eyebrow">Both branches</div>
-          <h1>Sales</h1>
-          <div className="ar">المبيعات</div>
+          <div className="eyebrow">{tr("Both branches")}</div>
+          <h1>{tr("Sales")}</h1>
+          <div className="ar">{tr.other("Sales")}</div>
         </div>
         <button className="btn" onClick={() => setAdding(true)}>
-          <Icon name="plus" size={18} /> Record sale · {B.flag} {B.cur}
+          <Icon name="plus" size={18} /> {tr("Record sale")} · {B.flag} {tr.cur(branch)}
         </button>
       </header>
 
-      <section className="tiles two" aria-label="Sales totals">
+      <section className="tiles two" aria-label={tr("Sales totals")}>
         {BRANCH_IDS.map((b) => {
           const t = totals(b);
           return (
             <div key={b} className={b === branch ? "tile dark" : "tile"}>
-              <span className="lbl">{BRANCHES[b].flag} {BRANCHES[b].name} · today</span>
-              <span className="big">{fmtMoney(t.today, b)}</span>
+              <span className="lbl">{BRANCHES[b].flag} {tr("{0} · today", tr.branch(b))}</span>
+              <span className="big">{tr.money(t.today, b)}</span>
               <span className="sub">
-                {t.count} {t.count === 1 ? "sale" : "sales"} today · this month {fmtMoney(t.month, b)} · last month {fmtMoney(t.last, b)}
+                {tr("Sales today: {0} · this month {1} · last month {2}", t.count, tr.money(t.month, b), tr.money(t.last, b))}
               </span>
             </div>
           );
         })}
       </section>
-      <p className="hint">Kuwait is counted in KD and Bahrain in BD. The two are never added together.</p>
+      <p className="hint">{tr("Kuwait is counted in KD and Bahrain in BD. The two are never added together.")}</p>
 
-      <section className="panel" aria-label={`${B.name} sales`}>
+      <section className="panel" aria-label={tr("{0} sales", tr.branch(branch))}>
         <div className="panel-h">
-          <h2 className="sec">{B.flag} {B.name} sales</h2>
-          <span className="eyebrow">Latest {list.length}</span>
+          <h2 className="sec">{B.flag} {tr("{0} sales", tr.branch(branch))}</h2>
+          <span className="eyebrow">{tr("Latest {0}", list.length)}</span>
         </div>
-        {list.length === 0 && <div className="empty">No sales recorded in {B.name} yet.</div>}
+        {list.length === 0 && <div className="empty">{tr("No sales recorded in {0} yet.", tr.branch(branch))}</div>}
         {list.map((x) => (
           <div className="list-row" key={x.id}>
             <span className="sale-ic" aria-hidden="true"><Icon name="sales" size={18} /></span>
             <div className="what">
-              <b>{fmtMoney(x.amount, x.branch)}</b>
+              <b>{tr.money(x.amount, x.branch)}</b>
               <span>
-                {who(x.by)} · {fmtWhen(x.at, now)}
+                {who(x.by)} · {tr.when(x.at, now)}
                 {x.note ? ` · ${x.note}` : ""}
               </span>
             </div>
@@ -89,10 +91,10 @@ export default function Sales({ notify }: { notify: (m: string) => void }) {
                 if (removing !== x.id) return setRemoving(x.id);
                 d({ type: "deleteSale", id: x.id });
                 setRemoving("");
-                notify("Sale removed");
+                notify(tr("Sale removed"));
               }}
             >
-              {removing === x.id ? "Tap again to remove" : "Remove"}
+              {removing === x.id ? tr("Tap again to remove") : tr("Remove")}
             </button>
           </div>
         ))}
@@ -104,15 +106,16 @@ export default function Sales({ notify }: { notify: (m: string) => void }) {
 }
 
 function AddSale({ onClose, notify }: { onClose: () => void; notify: (m: string) => void }) {
+  const tr = useT();
   const { d, branch, all } = useStore();
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [tried, setTried] = useState(false);
   const n = Number(amount);
-  const err = amount.trim() === "" ? "Enter an amount above 0" : checkMoney(n);
+  const err = amount.trim() === "" ? tr("Enter an amount above 0") : checkMoney(n);
   const B = BRANCHES[branch];
   return (
-    <Dialog title={`Record sale · ${B.flag} ${B.name}`} onClose={onClose}>
+    <Dialog title={tr("Record sale · {0}", `${B.flag} ${tr.branch(branch)}`)} onClose={onClose}>
       <form
         style={{ display: "grid", gap: 12 }}
         onSubmit={(e) => {
@@ -120,25 +123,25 @@ function AddSale({ onClose, notify }: { onClose: () => void; notify: (m: string)
           setTried(true);
           if (err) return;
           d({ type: "addSale", sale: { branch, amount: n, note: note.trim(), by: all.userId } });
-          notify(`${fmtMoney(n, branch)} sale recorded in ${B.name}`);
+          notify(tr("{0} sale recorded in {1}", tr.money(n, branch), tr.branch(branch)));
           onClose();
         }}
       >
         <label>
-          <span className="label">Amount ({B.cur})</span>
+          <span className="label">{tr("Amount ({0})", tr.cur(branch))}</span>
           <div className="money">
-            <span>{B.cur}</span>
+            <span>{tr.cur(branch)}</span>
             <input className="fld" type="number" min="0" step="0.001" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.000" />
           </div>
         </label>
         <label>
-          <span className="label">Note (optional)</span>
-          <input className="fld" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Invoice number or customer" maxLength={120} />
+          <span className="label">{tr("Note (optional)")}</span>
+          <input className="fld" value={note} onChange={(e) => setNote(e.target.value)} placeholder={tr("Invoice number or customer")} maxLength={120} />
         </label>
-        {tried && err && <div className="err" role="alert">{err}</div>}
+        {tried && err && <div className="err" role="alert">{tr(err)}</div>}
         <div className="row2">
-          <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
-          <button className="btn">Save sale</button>
+          <button type="button" className="btn ghost" onClick={onClose}>{tr("Cancel")}</button>
+          <button className="btn">{tr("Save sale")}</button>
         </div>
       </form>
     </Dialog>
