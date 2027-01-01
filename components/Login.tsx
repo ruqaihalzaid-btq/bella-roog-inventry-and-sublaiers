@@ -6,6 +6,7 @@ import { useStore } from "@/lib/store";
 import { LOGO } from "./ui";
 import { useT } from "@/lib/i18n";
 import { normalPhone, phoneLogin } from "@/lib/phone";
+import { weakPassword } from "@/lib/password";
 import { firstRecoveryCode, resetWithCode } from "@/lib/recovery";
 
 type Mode = "in" | "up" | "forgot";
@@ -55,6 +56,7 @@ export function Login() {
     if (!supabase) return;
     const digits = normalPhone(phone);
     if (!digits) return setMsg({ ok: false, text: tr("Enter a mobile number, for example 5123 4567 or +965 5123 4567.") });
+    if (mode !== "in" && weakPassword(password, digits)) return setMsg({ ok: false, text: "That password is too easy to guess. Mix words and numbers, and don't use your mobile number." });
     setBusy(true);
     setMsg(null);
     try {

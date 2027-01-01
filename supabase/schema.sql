@@ -527,6 +527,16 @@ $$;
 -- Only signed-in people may call these (each one also checks for the admin).
 -- The admin sets a new password for someone who forgot theirs
 -- (there is no email to send a reset link to: people sign in with a mobile number).
+-- Passwords that are guessed first: lists, one repeated character, counting, or the person's own number.
+create or replace function public.weak_password(pw text, login text) returns boolean
+language sql immutable set search_path = public as $$
+  select lower(pw) = any (array['password','password1','password123','qwertyui','qwerty123','qwertyuiop','abcd1234','abc12345','iloveyou','admin123','welcome1','bellaroog','bellaroog1','bellaroog123','a1234567','aa123456','11223344','12341234','1q2w3e4r'])
+    or pw ~ '^(.)\1+$'
+    or position(pw in '01234567890123456789') > 0 or position(pw in '98765432109876543210') > 0
+    or (length(split_part(login, '@', 1)) >= 8 and position(right(split_part(login, '@', 1), 8) in pw) > 0);
+$$;
+revoke execute on function public.weak_password(text, text) from public, anon, authenticated;
+
 create or replace function public.set_password(person uuid, new_password text) returns void
 language plpgsql security definer set search_path = public, extensions as $$
 begin
@@ -535,9 +545,15 @@ begin
     then raise exception 'Only the admin can set passwords'; end if;
   if length(coalesce(new_password, '')) < 8 then raise exception 'The password needs at least 8 characters'; end if;
   if not exists (select 1 from profiles where id = person) then raise exception 'That person was not found'; end if;
+  if public.weak_password(new_password, (select email from auth.users where id = person)) then raise exception 'That password is too easy to guess'; end if;
   update auth.users
     set encrypted_password = extensions.crypt(new_password, extensions.gen_salt('bf')), updated_at = now()
     where id = person;
+  -- A lost phone or a leaked password: whoever had it is signed out, and the old recovery code stops working.
+  if person is distinct from auth.uid() then
+    delete from auth.sessions where user_id = person;
+    delete from recovery_codes where recovery_codes.person = set_password.person;
+  end if;
 end;
 $$;
 
@@ -602,6 +618,7 @@ language plpgsql security definer set search_path = public, extensions as $$
 declare who uuid;
 begin
   if length(coalesce(new_password, '')) < 8 then raise exception 'The password needs at least 8 characters'; end if;
+  if public.weak_password(new_password, lower(btrim(login))) then raise exception 'That password is too easy to guess'; end if;
   delete from recovery_codes r using auth.users u
     where u.id = r.person and u.email = lower(btrim(login)) and r.code_hash = public.recovery_hash(code)
     returning r.person into who;
@@ -696,6 +713,12 @@ begin
   begin alter publication supabase_realtime add table public.exhibitions; exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.exhibition_tasks; exception when duplicate_object then null; end;
 end $$;
+
+-- Nobody uses these through the website, and TRUNCATE would skip the row rules. New tables start closed to visitors.
+revoke truncate, references, trigger on all tables in schema public from authenticated;
+revoke all on all tables in schema public from anon;
+alter default privileges in schema public revoke all on tables from anon;
+alter default privileges in schema public revoke truncate, references, trigger on tables from authenticated;
 
 -- Starting fabrics (only added when the table is empty) ----------------------------------------
 insert into public.fabrics (name, colour, name_ar, colour_ar, type, hex, qty, reorder, unit, supplier_id)

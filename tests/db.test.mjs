@@ -697,3 +697,27 @@ test("calendar: members see it, only managers change exhibitions", async () => {
   await as("admin", "delete from exhibitions where id = $1", [id]);
   assert.equal((await rows(null, "select * from exhibition_tasks where id = $1", [task.id])).length, 0, "its tasks go too");
 });
+
+test("a new password from the admin signs the old phone out and ends the old recovery code", async () => {
+  await as(null, "update profiles set role = 'input' where id = $1", [ids.u1]);
+  const hash = "extensions.digest('x', 'sha256')";
+  await db.query("delete from auth.sessions");
+  await db.query("insert into auth.sessions (user_id) values ($1), ($2)", [ids.u1, ids.admin]);
+  await db.query(`insert into recovery_codes (person, code_hash) values ($1, ${hash}), ($2, ${hash}) on conflict (person) do nothing`, [ids.u1, ids.admin]);
+  await as("admin", "select set_password($1, 'quiet-river-88')", [ids.u1]);
+  const left = async (t, c) => (await rows(null, `select ${c} as p from ${t} where ${c} = any($1)`, [[ids.u1, ids.admin]])).map((r) => r.p);
+  assert.deepEqual(await left("auth.sessions", "user_id"), [ids.admin], "only that person is signed out");
+  assert.deepEqual(await left("recovery_codes", "person"), [ids.admin], "only that person's code ends");
+  await as("admin", "select set_password($1, 'quiet-river-99')", [ids.admin]);
+  assert.deepEqual(await left("auth.sessions", "user_id"), [ids.admin], "the admin is not signed out by changing her own");
+});
+
+test("easy passwords are refused, and staff can't empty tables", async () => {
+  for (const pw of ["12345678", "00000000", "87654321", "Password123", "51111111", "my51111111"]) await fails("admin", "select set_password($1, $2)", [ids.u1, pw], /too easy/);
+  await fails("anon", "select reset_password('96551111111@ruqaihalzaid-btq.github.io', 'X', '12345678')", [], /too easy/);
+  await as("admin", "select set_password($1, 'quiet-river-88')", [ids.u1]);
+  for (const t of ["profiles", "sales", "exhibitions", "exhibition_tasks"]) await fails("admin", `truncate ${t} cascade`, [], /permission denied/);
+  await db.exec("create table public.later (id int)");
+  await fails("anon", "select * from later", [], /permission denied/);
+  await db.exec("drop table public.later");
+});
