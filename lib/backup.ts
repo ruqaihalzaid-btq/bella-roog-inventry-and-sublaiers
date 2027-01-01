@@ -1,7 +1,7 @@
 import { toCsv } from "./csv.ts";
 
 /** Every table in a backup, in the order they must be put back. Passwords and recovery codes are never included. */
-export const TABLES = ["profiles", "suppliers", "fabric_types", "fabrics", "fabric_costs", "entries", "orders", "fabric_requests", "sales"] as const;
+export const TABLES = ["profiles", "suppliers", "fabric_types", "fabrics", "fabric_costs", "entries", "orders", "fabric_requests", "sales", "exhibitions", "exhibition_tasks"] as const;
 export type Table = (typeof TABLES)[number];
 type Row = Record<string, unknown>;
 export type Tables = Record<Table, Row[]>;
@@ -55,6 +55,11 @@ export function backupFiles(t: Tables, at: Date, branch = ""): File[] {
     text("orders.csv", toCsv([
       ["date", "fabric", "amount", "unit", "status"],
       ...t.orders.map((x) => [s(x.at), fabric(x.fabric_id), s(x.qty), unit(x.fabric_id), s(x.status)]),
+    ])),
+    text("exhibitions.csv", toCsv([
+      ["first_day", "last_day", "exhibition", "place", "booth", "staff", "notes", "tasks_left"],
+      ...t.exhibitions.map((x) => [s(x.starts), s(x.ends), s(x.name), s(x.place), s(x.booth), s(x.staff), s(x.notes),
+        t.exhibition_tasks.filter((k) => k.exhibition_id === x.id && !k.done).map((k) => s(k.text)).join("; ")]),
     ])),
     text("team.csv", toCsv([
       ["name", "phone", "role", "branch"],

@@ -10,16 +10,18 @@ import Orders from "./Orders";
 import Team from "./Team";
 import Entry from "./Entry";
 import Sales from "./Sales";
+import Calendar, { Reminder } from "./Calendar";
 import { BRANCHES, BRANCH_IDS } from "@/lib/data";
 import { RecoveryButton, RecoveryNotice } from "./Recovery";
 import { Loading, Login, Waiting } from "./Login";
 
-const VIEWS = ["entry", "inventory", "sales", "suppliers", "orders", "team"] as const;
+const VIEWS = ["entry", "inventory", "sales", "suppliers", "orders", "calendar", "team"] as const;
 type View = (typeof VIEWS)[number];
 /** A sub-admin records entries like an input user, and manages their own branch. */
-const ADMIN_VIEWS: View[] = ["inventory", "sales", "suppliers", "orders", "team"];
-const SUB_VIEWS: View[] = ["entry", "inventory", "suppliers", "orders", "team"];
-const LABELS: Record<View, string> = { entry: "New entry", inventory: "Inventory", sales: "Sales", suppliers: "Suppliers", orders: "Orders", team: "Team" };
+const ADMIN_VIEWS: View[] = ["inventory", "sales", "suppliers", "orders", "calendar", "team"];
+const SUB_VIEWS: View[] = ["entry", "inventory", "suppliers", "orders", "calendar", "team"];
+const INPUT_VIEWS: View[] = ["entry", "calendar"];
+const LABELS: Record<View, string> = { entry: "New entry", inventory: "Inventory", sales: "Sales", suppliers: "Suppliers", orders: "Orders", calendar: "Calendar", team: "Team" };
 
 function readHash(): View | "" {
   const h = typeof window === "undefined" ? "" : window.location.hash.slice(1);
@@ -66,15 +68,15 @@ function Shell() {
   const isAdmin = me.role === "admin";
   const isSub = me.role === "sub";
   const manages = isAdmin || isSub;
-  const views = isSub ? SUB_VIEWS : ADMIN_VIEWS;
+  const views = isSub ? SUB_VIEWS : isAdmin ? ADMIN_VIEWS : INPUT_VIEWS;
   const view = hash && views.includes(hash) ? hash : views[0];
   // Nobody but the admin checks their own entries; suggestions are for the admin only.
   const waiting = all.entries.filter((e) => e.status === "waiting" && (isAdmin || e.by !== me.id)).length + (isAdmin ? all.requests.filter((r) => r.status === "waiting").length : 0);
   const openOrders = s.orders.filter((o) => o.status === "open").length;
   const pendingPeople = s.people.filter((p) => p.role === "pending").length;
 
-  // Staff change the language on their own page; here is the same button for the admin pages.
-  const language = manages && view !== "entry" && (
+  // Staff change the language on their own page; here is the same button for the other pages.
+  const language = view !== "entry" && (
     <button type="button" className="btn ghost sm" lang={tr.lang === "ar" ? "en" : "ar"} onClick={() => d({ type: "setLang", lang: tr.lang === "ar" ? "en" : "ar" })}>
       {tr.lang === "ar" ? "English" : "العربية"}
     </button>
@@ -154,7 +156,17 @@ function Shell() {
             <span className="go">{tr("Review")}</span>
           </a>
         )}
-        {!manages || view === "entry" ? (
+        {!manages && (
+          <nav className="seg two-pages" aria-label={tr("Main")}>
+            {views.map((v) => (
+              <a key={v} href={`#${v}`} aria-current={view === v ? "page" : undefined}>{tr(LABELS[v])}</a>
+            ))}
+          </nav>
+        )}
+        {view !== "calendar" && <Reminder />}
+        {view === "calendar" ? (
+          <Calendar notify={notify} me={me} canEdit={manages} />
+        ) : view === "entry" ? (
           <Entry me={me} notify={notify} />
         ) : view === "inventory" ? (
           <Inventory notify={notify} full={isAdmin} />

@@ -353,3 +353,31 @@ table.inv { width: 100%; border-collapse: collapse; }
   .inv th, .inv td { padding-left: 12px; padding-right: 12px; }
   .inv td[data-l="Price"] { min-width: 150px; }
 }
+
+/* Calendar */
+.two-pages a { flex: 1; display: grid; place-items: center; min-height: 46px; border-radius: 999px; font-weight: 600; color: var(--muted); text-decoration: none; }
+.two-pages a[aria-current="page"] { background: var(--ink); color: #fff; }
+.seg.two-pages { width: 100%; max-width: 520px; margin: 0 auto; }
+.cal-cols { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 20px; align-items: start; }
+.cal { padding: 16px; display: grid; gap: 12px; }
+.cal-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: center; }
+.cal-h .btn { font-size: 20px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; font-variant-numeric: tabular-nums; }
+.cal-grid span { display: grid; place-items: center; min-height: 38px; border-radius: 12px; }
+.cal-grid .wd { min-height: 24px; font-size: 12px; color: var(--muted); overflow: hidden; }
+.cal-grid .on { background: var(--line); font-weight: 600; }
+.cal-grid .today { background: var(--ink); color: #fff; font-weight: 700; }
+.cal-grid .today.on { box-shadow: 0 0 0 3px var(--line); }
+.show > .list-row { width: 100%; flex-wrap: nowrap; border: 0; border-top: 1px solid var(--line); background: none; text-align: start; cursor: pointer; }
+.show .list-row .what { flex: 1 1 auto; }
+.show .pill { flex: none; }
+.show-in { padding: 4px 18px 20px; display: grid; gap: 10px; justify-items: start; }
+.show-in p { margin: 0; display: grid; white-space: pre-wrap; overflow-wrap: anywhere; }
+.task, .task-add { width: 100%; display: flex; align-items: center; gap: 8px; }
+.task label { flex: 1; display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; overflow-wrap: anywhere; }
+.task input { flex: none; width: 22px; height: 22px; accent-color: var(--ink); }
+.task input:checked + span { text-decoration: line-through; color: var(--muted); }
+.task button { flex: none; width: 44px; height: 44px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+textarea.fld { padding: 12px 14px; font: inherit; font-size: 16px; resize: vertical; }
+@media (max-width: 899px) { .cal-cols { grid-template-columns: 1fr; } }
+.todo.dark { background: var(--ink); }

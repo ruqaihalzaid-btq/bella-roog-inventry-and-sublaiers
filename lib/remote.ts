@@ -1,4 +1,5 @@
 import { type Branch, type Entry, type Fabric, type FabricDetails, type FabricFields, type FabricRequest, type FabricType, type Order, type Person, type Return, type Sale, type Supplier, type SupplierFields, type TypeRow } from "./data";
+import type { Show, ShowFields, Task } from "./calendar";
 import { TABLES, type Table, type Tables } from "./backup";
 import { photoBlob } from "./photo";
 import { phoneFromLogin, showPhone } from "./phone";
@@ -207,4 +208,32 @@ export const remote = {
   },
   setPassword: async (id: string, password: string) => check(await db().rpc("set_password", { person: id, new_password: password })),
   setRole: async (id: string, role: Person["role"]) => check(await db().from("profiles").update({ role }).eq("id", id)),
+};
+
+const toShow = (r: Row): Show => ({
+  id: String(r.id), name: String(r.name), starts: String(r.starts), ends: String(r.ends),
+  place: String(r.place ?? ""), booth: String(r.booth ?? ""), staff: String(r.staff ?? ""), notes: String(r.notes ?? ""),
+});
+const toTask = (r: Row): Task => ({ id: String(r.id), showId: String(r.exhibition_id), text: String(r.text), done: r.done === true, by: String(r.by ?? "") });
+
+export async function fetchCalendar() {
+  const [x, t] = await Promise.all([
+    everyRow((from, to) => db().from("exhibitions").select("*").order("starts").order("id").range(from, to)),
+    everyRow((from, to) => db().from("exhibition_tasks").select("*").order("created_at").order("id").range(from, to)),
+  ]);
+  return { shows: x.map(toShow), tasks: t.map(toTask) };
+}
+/** The rules can refuse a change without an error, so ask which row changed. */
+const changed = (res: { data: unknown[] | null; error: { message: string } | null }) => {
+  if (!check(res)?.length) throw new Error("Nothing was changed");
+};
+export const calendar = {
+  save: async (id: string | null, x: ShowFields) => {
+    const row = { name: x.name.trim(), starts: x.starts, ends: x.ends, place: x.place.trim(), booth: x.booth.trim(), staff: x.staff.trim(), notes: x.notes.trim() };
+    changed(id ? await db().from("exhibitions").update(row).eq("id", id).select("id") : await db().from("exhibitions").insert(row).select("id"));
+  },
+  remove: async (id: string) => changed(await db().from("exhibitions").delete().eq("id", id).select("id")),
+  addTask: async (showId: string, text: string) => changed(await db().from("exhibition_tasks").insert({ exhibition_id: showId, text }).select("id")),
+  tick: async (id: string, done: boolean) => changed(await db().from("exhibition_tasks").update({ done }).eq("id", id).select("id")),
+  deleteTask: async (id: string) => changed(await db().from("exhibition_tasks").delete().eq("id", id).select("id")),
 };

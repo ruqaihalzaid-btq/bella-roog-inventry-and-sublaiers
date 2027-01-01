@@ -39,6 +39,9 @@ A Next.js app (static export). Switch between **Admin** and **User 1–3** at th
   entries (never their own), suppliers, contacts and orders, new passwords for that branch's input users, and a backup
   of what they can see. Supplier prices, sales totals, new users, suggestions, types and direct fabric changes stay
   with the admin. The rules are in `supabase/schema.sql` (`is_sub`, `can_manage_fabric`).
+- **Calendar:** everyone with access sees the exhibitions (dates, place, booth, staff, notes) and shares a task list for each
+  one. The admin and sub-admins add, edit and delete exhibitions; staff add tasks and tick them off. It warns when
+  exhibitions are on the same days, and every other page shows a reminder from 2 days before one starts. The dates are in the database only, never in this repository.
 - **New users:** everyone who signs up waits on Team, under **Waiting for your approval**, together with what staff
   send. The admin picks their branch and taps **Approve** or **Reject**. Rejected people see nothing; the admin can
   still give them access later. A banner on every admin page says when something is waiting.

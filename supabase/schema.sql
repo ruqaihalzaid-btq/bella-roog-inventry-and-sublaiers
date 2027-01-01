@@ -646,6 +646,57 @@ begin
   begin alter publication supabase_realtime add table public.fabric_types; exception when duplicate_object then null; end;
 end $$;
 
+-- Exhibition calendar ---------------------------------------------------------------------------
+-- Everyone with access sees it. The admin and sub-admins change exhibitions; staff add tasks and tick them off.
+create table if not exists public.exhibitions (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (length(btrim(name)) between 1 and 120),
+  starts date not null,
+  ends date not null,
+  place text not null default '' check (length(place) <= 120),
+  booth text not null default '' check (length(booth) <= 30),
+  staff text not null default '' check (length(staff) <= 300),
+  notes text not null default '' check (length(notes) <= 2000),
+  created_at timestamptz not null default now(),
+  constraint exhibitions_dates check (ends >= starts)
+);
+create table if not exists public.exhibition_tasks (
+  id uuid primary key default gen_random_uuid(),
+  exhibition_id uuid not null references public.exhibitions on delete cascade,
+  text text not null check (length(btrim(text)) between 1 and 200),
+  done boolean not null default false,
+  "by" uuid default auth.uid() references public.profiles on delete set null,
+  created_at timestamptz not null default now()
+);
+create index if not exists exhibition_tasks_exhibition on public.exhibition_tasks (exhibition_id);
+alter table public.exhibitions enable row level security;
+alter table public.exhibition_tasks enable row level security;
+drop policy if exists "members see exhibitions" on public.exhibitions;
+create policy "members see exhibitions" on public.exhibitions for select using (public.is_member());
+drop policy if exists "managers add exhibitions" on public.exhibitions;
+create policy "managers add exhibitions" on public.exhibitions for insert with check (public.is_admin() or public.is_sub());
+drop policy if exists "managers edit exhibitions" on public.exhibitions;
+create policy "managers edit exhibitions" on public.exhibitions for update using (public.is_admin() or public.is_sub()) with check (public.is_admin() or public.is_sub());
+drop policy if exists "managers remove exhibitions" on public.exhibitions;
+create policy "managers remove exhibitions" on public.exhibitions for delete using (public.is_admin() or public.is_sub());
+drop policy if exists "members see tasks" on public.exhibition_tasks;
+create policy "members see tasks" on public.exhibition_tasks for select using (public.is_member());
+drop policy if exists "members add tasks" on public.exhibition_tasks;
+create policy "members add tasks" on public.exhibition_tasks for insert with check (public.is_member() and "by" = auth.uid());
+drop policy if exists "members tick tasks" on public.exhibition_tasks;
+create policy "members tick tasks" on public.exhibition_tasks for update using (public.is_member()) with check (public.is_member());
+drop policy if exists "own tasks or managers remove" on public.exhibition_tasks;
+create policy "own tasks or managers remove" on public.exhibition_tasks for delete using (public.is_admin() or public.is_sub() or (public.is_member() and "by" = auth.uid()));
+revoke all on public.exhibitions, public.exhibition_tasks from anon, authenticated;
+grant select, insert, update, delete on public.exhibitions to authenticated;
+grant select, insert, delete on public.exhibition_tasks to authenticated;
+grant update (done) on public.exhibition_tasks to authenticated; -- a tick is the only change to a task
+do $$
+begin
+  begin alter publication supabase_realtime add table public.exhibitions; exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.exhibition_tasks; exception when duplicate_object then null; end;
+end $$;
+
 -- Starting fabrics (only added when the table is empty) ----------------------------------------
 insert into public.fabrics (name, colour, name_ar, colour_ar, type, hex, qty, reorder, unit, supplier_id)
 select * from (values

@@ -8,6 +8,13 @@ export const AR: Record<string, string> = {
   "1 new user": "مستخدم جديد واحد", "{0} new users": "مستخدمون جدد: {0}",
   "1 entry from staff": "إدخال واحد من الموظفات", "{0} entries from staff": "إدخالات من الموظفات: {0}", "{0} and {1}": "{0}، و{1}",
   "{0} things to check": "للمراجعة: {0}", "{0} open orders": "طلبات مفتوحة: {0}",
+  // Calendar
+  "Calendar": "التقويم", "Add exhibition": "إضافة معرض", "Edit exhibition": "تعديل المعرض", "Next exhibition": "المعرض القادم", "On now": "يقام الآن", "Exhibition reminder:": "تذكير بالمعرض:", "Same days:": "في نفس الأيام:",
+  "{0} to {1}": "من {0} إلى {1}", "Earlier month": "الشهر السابق", "Later month": "الشهر التالي", "Coming up": "المعارض القادمة", "No exhibitions coming up.": "لا توجد معارض قادمة.", "Finished": "معارض انتهت",
+  "Booth {0}": "بوث {0}", "No booth yet": "البوث غير محدد", "Booth number": "رقم البوث", "Staff working": "الموظفات في المعرض", "Notes": "ملاحظات", "Tasks": "المهام", "Tasks left: {0}": "مهام متبقية: {0}", "New task": "مهمة جديدة", "Add": "إضافة",
+  "Exhibition name": "اسم المعرض", "First day": "أول يوم", "Last day": "آخر يوم", "Place": "المكان", "Exhibition saved": "تم حفظ المعرض", "Exhibition deleted": "تم حذف المعرض",
+  "Enter the exhibition name": "أدخلي اسم المعرض", "Choose the first and last day": "اختاري أول يوم وآخر يوم", "The last day is before the first day": "آخر يوم قبل أول يوم",
+  "The calendar could not be loaded. Check the internet connection.": "تعذر تحميل التقويم. تأكدي من الاتصال بالإنترنت.", "Not saved. Check the internet connection and try again.": "لم يتم الحفظ. تأكدي من الاتصال بالإنترنت وحاولي مرة أخرى.",
   // Common
   "Cancel": "إلغاء", "Close": "إغلاق", "Save": "حفظ", "Saving…": "جارٍ الحفظ…", "Edit": "تعديل", "Remove": "إزالة", "Delete": "حذف", "Tap again": "اضغطي مرة أخرى",
   "Yes": "نعم", "No": "لا", "All": "الكل", "Type": "النوع", "Supplier": "المورد", "Fabric": "القماش", "Status": "الحالة", "Price": "السعر", "Swatch": "لون العينة",

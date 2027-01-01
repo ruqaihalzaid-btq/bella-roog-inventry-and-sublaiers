@@ -17,6 +17,8 @@ const T = {
   entries: [{ id: "e1", kind: "used", fabric_id: id, qty: 2, note: "", by: "p1", at: "2026-12-30T08:00:00Z", status: "approved" }],
   orders: [], fabric_requests: [],
   sales: [{ id: "x1", branch: "bh", amount: 28.5, note: "Invoice 7", by: "p1", at: "2026-12-30T09:00:00Z" }],
+  exhibitions: [{ id: "c1", name: "Test show", starts: "2030-01-01", ends: "2030-01-03", place: "Hall", booth: "7", staff: "Sara", notes: "" }],
+  exhibition_tasks: [{ id: "k1", exhibition_id: "c1", text: "Pack", done: false, by: "p1" }, { id: "k2", exhibition_id: "c1", text: "Print", done: true, by: "p1" }],
 };
 
 test("the zip opens, and every file comes out exactly the same", async () => {
@@ -36,4 +38,5 @@ test("the Excel files read well, and formulas can't run", () => {
   assert.ok(get("fabrics.csv").includes(`'=Organza,Blush,أورجانزا,,Silk,30,yd,5,BHD,8.5,4.125,"Al Noor, Textiles",photos/${id}.jpg`));
   assert.ok(get("sales.csv").includes("2026-12-30T09:00:00Z,Bahrain,sale,BHD,28.5,Invoice 7,Sara"));
   assert.ok(get("entries.csv").includes("used,'=Organza · Blush,2,yd,,Sara,approved"));
+  assert.ok(get("exhibitions.csv").includes("2030-01-01,2030-01-03,Test show,Hall,7,Sara,,Pack"));
 });

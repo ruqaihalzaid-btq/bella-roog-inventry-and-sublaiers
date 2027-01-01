@@ -670,3 +670,30 @@ test("a sub-admin manages their own branch, and nothing more", async () => {
   assert.equal((await rows("u1", "select * from suppliers")).length, 0);
   await fails("u1", "select set_password($1, 'by-sub-admin-2')", [ids.u2], /Only the admin/);
 });
+
+test("calendar: members see it, only managers change exhibitions", async () => {
+  const add = "insert into exhibitions (name, starts, ends) values ($1, '2030-01-01', '2030-01-03') returning id";
+  const id = (await rows("admin", add, ["Test show"]))[0].id;
+  assert.equal((await rows("stranger", "select * from exhibitions")).length, 0, "people waiting for access see nothing");
+  await fails("anon", "select * from exhibitions", [], /permission denied/);
+  await fails("anon", "select * from exhibition_tasks", [], /permission denied/);
+  await as(null, "update profiles set role = 'input' where id = $1", [ids.u1]);
+  await as(null, "update profiles set role = 'input' where id = $1", [ids.u2]);
+  await as(null, "update profiles set role = 'sub' where id = $1", [ids.u3]);
+  assert.equal((await rows("u1", "select * from exhibitions where id = $1", [id])).length, 1);
+  await fails("u1", add, ["Mine"], /row-level security/);
+  assert.equal((await rows("u1", "update exhibitions set name = 'X' where id = $1 returning id", [id])).length, 0);
+  assert.equal((await rows("u1", "delete from exhibitions where id = $1 returning id", [id])).length, 0);
+  assert.equal((await rows("u3", "update exhibitions set booth = '7' where id = $1 returning id", [id])).length, 1, "a sub-admin can");
+  await fails("admin", "insert into exhibitions (name, starts, ends) values ('Bad', '2030-01-03', '2030-01-01')", [], /exhibitions_dates/);
+
+  const task = (await rows("u1", "insert into exhibition_tasks (exhibition_id, text) values ($1, 'Pack') returning id, \"by\"", [id]))[0];
+  assert.equal(task.by, ids.u1);
+  await fails("u1", "insert into exhibition_tasks (exhibition_id, text, \"by\") values ($1, 'Fake', $2)", [id, ids.u2], /row-level security/);
+  await fails("stranger", "insert into exhibition_tasks (exhibition_id, text) values ($1, 'No')", [id], /row-level security/);
+  assert.equal((await rows("u2", "update exhibition_tasks set done = true where id = $1 returning done", [task.id])).length, 1, "everyone can tick");
+  await fails("u2", "update exhibition_tasks set text = 'Changed' where id = $1", [task.id], /permission denied/);
+  assert.equal((await rows("u2", "delete from exhibition_tasks where id = $1 returning id", [task.id])).length, 0, "not someone else's task");
+  await as("admin", "delete from exhibitions where id = $1", [id]);
+  assert.equal((await rows(null, "select * from exhibition_tasks where id = $1", [task.id])).length, 0, "its tasks go too");
+});
