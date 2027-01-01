@@ -157,6 +157,6 @@ Code: `app/` (layout, styles), `components/` (screens), `lib/` (sample data and 
 - **Input users (3):** record fabric used / received and see stock left. No costs, no editing.
 
 ## Brand
-Black #0A0A0A · Ivory #F4EFE6 · Burgundy #8B1A1A · Taupe #5F5A52 · Sand #D8D0C3. Logo in `assets/`.
+Black #0A0A0A · Ivory #F4EFE6 · Burgundy #8B1A1A · Taupe #5F5A52 · Sand #D8D0C3. Logo in `assets/`. `assets/calendar-qr.png` is the QR code that opens the Calendar page.
 
 Placeholders in [brackets] (names, suppliers, prices, dates) still need real values.
