@@ -325,6 +325,8 @@ table.inv { width: 100%; border-collapse: collapse; }
 .photo progress { width: 100%; height: 6px; accent-color: var(--ink); }
 .photo summary { cursor: pointer; font-size: 13px; color: var(--muted); padding: 4px 0; }
 .photo pre { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 13px; max-height: 160px; overflow-y: auto; }
+/* Seven pages in the bottom bar: smaller words on the narrowest phones. */
+@media (max-width: 360px) { .links a { font-size: 9px; } }
 /* One fabric on a receipt */
 .item { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 16px; }
 .item legend { padding: 0 6px; font-weight: 700; font-size: 14px; }
