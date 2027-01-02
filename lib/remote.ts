@@ -1,4 +1,4 @@
-import { type Branch, type Entry, type Fabric, type FabricDetails, type FabricFields, type FabricRequest, type FabricType, type Order, type Person, type Return, type Sale, type Supplier, type SupplierFields, type TypeRow } from "./data";
+import { type Branch, type Entry, type Fabric, type FabricDetails, type FabricFields, type FabricRequest, type FabricType, type Order, type Person, type Client, type ClientFields, type ClientReceipt, type ReceiptLine, type Return, type Sale, type Supplier, type SupplierFields, type TypeRow } from "./data";
 import type { Show, ShowFields, Task } from "./calendar";
 import { TABLES, type Table, type Tables } from "./backup";
 import { photoBlob } from "./photo";
@@ -42,6 +42,16 @@ const toRequest = (r: Row): FabricRequest => ({
 });
 const toSale = (r: Row): Sale => ({
   id: String(r.id), kind: r.kind === "refund" || r.kind === "exchange" ? r.kind : "sale", branch: branchOf(r.branch), amount: num(r.amount), note: String(r.note ?? ""), by: String(r.by), at: time(r.at),
+});
+const toClient = (r: Row): Client => ({
+  id: String(r.id), name: String(r.name), contact: String(r.contact ?? ""), phone: String(r.phone ?? ""), email: String(r.email ?? ""), place: String(r.place ?? ""), note: String(r.note ?? ""),
+});
+const toReceipt = (r: Row): ClientReceipt => ({
+  id: String(r.id), number: num(r.number), branch: branchOf(r.branch), clientId: String(r.client_id), client: String(r.client), total: num(r.total), paid: num(r.paid),
+  note: String(r.note ?? ""), by: String(r.by ?? ""), at: time(r.at), cancelled: r.cancelled === true,
+  items: ((r.items ?? []) as Row[]).map((l): ReceiptLine => ({
+    fabricId: l.fabric_id ? String(l.fabric_id) : null, name: String(l.name), nameAr: String(l.name_ar ?? ""), qty: num(l.qty), unit: (l.unit ?? "m") as ReceiptLine["unit"], price: num(l.price),
+  })),
 });
 const toOrder = (r: Row): Order => ({
   id: String(r.id), fabricId: String(r.fabric_id), qty: num(r.qty), at: time(r.at), status: r.status === "received" ? "received" : "open",
@@ -109,7 +119,7 @@ export async function fetchAll() {
   const since = new Date();
   since.setMonth(since.getMonth() - 1, 1);
   since.setHours(0, 0, 0, 0);
-  const [f, e, o, p, r, x, k, u, y] = await Promise.all([
+  const [f, e, o, p, r, x, k, u, y, cl, re] = await Promise.all([
     c.from("fabrics").select("*").order("created_at"),
     c.from("entries").select("*").order("at", { ascending: false }).limit(200),
     c.from("orders").select("*").order("at", { ascending: false }).limit(100),
@@ -119,12 +129,16 @@ export async function fetchAll() {
     c.from("fabric_costs").select("*"), // empty unless you are the admin
     c.from("suppliers").select("*").order("created_at").order("id"), // admin only too
     c.from("fabric_types").select("*").order("created_at").order("position"),
+    c.from("clients").select("*").order("created_at").order("id"), // empty unless you are the admin
+    everyRow((from, to) => c.from("client_receipts").select("*").order("number", { ascending: false }).range(from, to)),
   ]);
   const costs = new Map((check(k) ?? []).map((row: Row) => [String(row.fabric_id), num(row.cost)]));
   const photos = await photoLinks((check(f) ?? []).map((row: Row) => String(row.photo ?? "")).filter(Boolean));
   return {
     types: (check(y) ?? []).map((row: Row): TypeRow => ({ name: String(row.name), nameAr: String(row.name_ar ?? "") })),
     suppliers: (check(u) ?? []).map(toSupplier),
+    clients: (check(cl) ?? []).map(toClient),
+    receipts: re.map(toReceipt),
     sales: x.map(toSale),
     fabrics: (check(f) ?? []).map((row: Row) => toFabric(row, costs, photos)),
     entries: (check(e) ?? []).map(toEntry),
@@ -177,6 +191,15 @@ export const remote = {
     what: x.kind, shop: x.branch, money: x.amount, remark: x.note,
     back_fabric: x.back?.fabricId ?? null, back_qty: x.back?.qty ?? null, new_fabric: x.next?.fabricId ?? null, new_qty: x.next?.qty ?? null,
   })),
+  addClient: async (x: ClientFields) => check(await db().from("clients").insert(x)),
+  editClient: async (id: string, x: ClientFields) => check(await db().from("clients").update(x).eq("id", id)),
+  deleteClient: async (id: string) => check(await db().from("clients").delete().eq("id", id)),
+  addReceipt: async (x: { branch: Branch; clientId: string; items: ReceiptLine[]; paid: number; note: string }) => check(await db().rpc("record_receipt", {
+    shop: x.branch, buyer: x.clientId, paid_now: x.paid, remark: x.note,
+    lines: x.items.map((l) => ({ fabric_id: l.fabricId, name: l.name, unit: l.unit, qty: l.qty, price: l.price })),
+  })),
+  payReceipt: async (id: string, amount: number) => check(await db().rpc("pay_receipt", { receipt: id, money: amount })),
+  cancelReceipt: async (id: string) => check(await db().rpc("cancel_receipt", { receipt: id })),
   deleteSale: async (id: string) => check(await db().from("sales").delete().eq("id", id)),
   setPersonBranch: async (id: string, branch: Branch) => check(await db().from("profiles").update({ branch }).eq("id", id)),
   manageFabric: async (id: string, reorder: number, supplierId: string, photo?: string) => {

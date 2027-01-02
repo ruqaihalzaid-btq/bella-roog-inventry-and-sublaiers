@@ -338,11 +338,23 @@ table.inv { width: 100%; border-collapse: collapse; }
 .scan .btn { min-height: 48px; padding: 0 14px; }
 .scan-video { width: 100%; max-height: 50vh; border-radius: 16px; background: #000; object-fit: cover; }
 .labels { display: none; }
+/* A merchant client's receipt */
+.paper { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: #fff; color: #000; font-size: 13.5px; }
+.paper-top { display: flex; align-items: center; gap: 12px; }
+.paper-top div, .paper-who { display: grid; gap: 2px; }
+.paper-top b { font-size: 17px; }
+.paper table { width: 100%; border-collapse: collapse; }
+.paper th, .paper td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
+.paper th:last-child, .paper td:last-child { text-align: end; }
+.paper dl, .paper dd, .paper p { margin: 0; }
+.paper dl > div { display: flex; justify-content: space-between; padding: 3px 4px; }
 @media print {
   @page { margin: 10mm; }
   body.printing * { visibility: hidden; }
   body.printing .labels, body.printing .labels * { visibility: visible; }
   body.printing .labels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; position: absolute; inset: 0 auto auto 0; width: 100%; }
+  body.printing .labels.one { display: block; }
+  .labels.one .paper { border: 0; padding: 0; font-size: 11pt; }
   .label-card { break-inside: avoid; border: 0.3mm dashed #999; border-radius: 2mm; padding: 3mm; display: grid; gap: 1.5mm; color: #000; background: #fff; font-family: var(--ui); }
   .label-card .barcode { width: 100%; height: auto; }
   .label-top { display: grid; font-size: 9pt; line-height: 1.2; }

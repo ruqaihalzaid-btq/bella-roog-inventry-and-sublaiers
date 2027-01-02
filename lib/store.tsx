@@ -3,15 +3,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import {
-  FABRICS, FABRIC_TYPES, PEOPLE, REQUEST_FIELDS, SUPPLIERS, checkFields, checkMoney, checkSupplier, checkType, seedEntries, seedOrders, seedRequests, seedSales, unitFor,
-  type Branch, type Entry, type Fabric, type FabricDetails, type FabricFields, type FabricRequest, type Order, type Person, type Return, type Sale, type Supplier, type SupplierFields, type TypeRow,
+  FABRICS, FABRIC_TYPES, PEOPLE, REQUEST_FIELDS, SUPPLIERS, checkFields, checkMoney, receiptTotal, checkSupplier, checkType, seedEntries, seedOrders, seedRequests, seedSales, unitFor,
+  type Branch, type Entry, type Fabric, type FabricDetails, type FabricFields, type FabricRequest, type Order, type Person, type Client, type ClientFields, type ClientReceipt, type Return, type Sale, type Supplier, type SupplierFields, type TypeRow,
 } from "./data";
 import { fetchAll, remote } from "./remote";
 import { barcode13, nextBarcode } from "./barcode";
 import { isShared, supabase } from "./supabase";
 
 type State = {
-  fabrics: Fabric[]; entries: Entry[]; requests: FabricRequest[]; orders: Order[]; people: Person[]; sales: Sale[]; suppliers: Supplier[]; types: TypeRow[];
+  fabrics: Fabric[]; entries: Entry[]; requests: FabricRequest[]; orders: Order[]; people: Person[]; sales: Sale[]; suppliers: Supplier[]; types: TypeRow[]; clients: Client[]; receipts: ClientReceipt[];
   userId: string; lang: "en" | "ar";
   /** The branch the admin is looking at. Input users always see their own branch. */
   branch: Branch;
@@ -36,6 +36,12 @@ export type Action =
   | { type: "addSale"; sale: Omit<Sale, "id" | "at" | "kind"> }
   | { type: "addReturn"; ret: Return; approved: boolean }
   | { type: "deleteSale"; id: string }
+  | { type: "addClient"; client: ClientFields }
+  | { type: "editClient"; id: string; client: ClientFields }
+  | { type: "deleteClient"; id: string }
+  | { type: "addReceipt"; receipt: Omit<ClientReceipt, "id" | "number" | "client" | "total" | "at" | "cancelled"> }
+  | { type: "payReceipt"; id: string; amount: number }
+  | { type: "cancelReceipt"; id: string }
   | { type: "viewBranch"; branch: Branch }
   | { type: "setPersonBranch"; id: string; branch: Branch }
   | { type: "addSupplier"; supplier: SupplierFields }
@@ -53,11 +59,11 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 function fresh(): State {
   const now = Date.now();
   return {
-    fabrics: FABRICS, entries: seedEntries(now), requests: seedRequests(now), orders: seedOrders(now), people: PEOPLE, sales: seedSales(now), suppliers: SUPPLIERS, types: FABRIC_TYPES,
+    fabrics: FABRICS, entries: seedEntries(now), requests: seedRequests(now), orders: seedOrders(now), people: PEOPLE, sales: seedSales(now), suppliers: SUPPLIERS, types: FABRIC_TYPES, clients: [], receipts: [],
     userId: "admin", lang: "en", branch: "kw",
   };
 }
-const empty: State = { fabrics: [], entries: [], requests: [], orders: [], people: [], sales: [], suppliers: [], types: [], userId: "", lang: "en", branch: "kw" };
+const empty: State = { fabrics: [], entries: [], requests: [], orders: [], people: [], sales: [], suppliers: [], types: [], clients: [], receipts: [], userId: "", lang: "en", branch: "kw" };
 
 function addQty(fabrics: Fabric[], id: string, delta: number): Fabric[] {
   return fabrics.map((f) => (f.id === id ? { ...f, qty: Math.max(0, Math.round((f.qty + delta) * 10) / 10) } : f));
@@ -155,6 +161,38 @@ function reducer(s: State, a: Action): State {
     }
     case "deleteSale":
       return { ...s, sales: s.sales.filter((x) => x.id !== a.id) };
+    case "addClient":
+      return { ...s, clients: [...s.clients, { ...a.client, id: uid() }] };
+    case "editClient":
+      return { ...s, clients: s.clients.map((x) => (x.id === a.id ? { ...a.client, id: x.id } : x)) };
+    case "deleteClient":
+      return s.receipts.some((r) => r.clientId === a.id) ? s : { ...s, clients: s.clients.filter((x) => x.id !== a.id) };
+    case "addReceipt": {
+      const now = Date.now();
+      const number = Math.max(1000, ...s.receipts.map((r) => r.number)) + 1;
+      const r: ClientReceipt = { ...a.receipt, id: uid(), number, client: s.clients.find((x) => x.id === a.receipt.clientId)?.name ?? "", total: receiptTotal(a.receipt.items), at: now, cancelled: false };
+      const note = `Receipt ${number} · ${r.client}`;
+      const mine = r.items.filter((l) => l.fabricId);
+      return {
+        ...s,
+        receipts: [r, ...s.receipts],
+        fabrics: mine.reduce((fs, l) => addQty(fs, l.fabricId!, -l.qty), s.fabrics),
+        entries: [...mine.map((l): Entry => ({ id: uid(), kind: "used", fabricId: l.fabricId!, qty: l.qty, note, by: r.by, at: now, status: "approved" })), ...s.entries],
+        sales: [{ id: `receipt-${r.id}`, kind: "sale", branch: r.branch, amount: r.total, note, by: r.by, at: now }, ...s.sales],
+      };
+    }
+    case "payReceipt":
+      return { ...s, receipts: s.receipts.map((r) => (r.id === a.id ? { ...r, paid: Math.min(r.total, Math.round((r.paid + a.amount) * 1000) / 1000) } : r)) };
+    case "cancelReceipt": {
+      const r = s.receipts.find((x) => x.id === a.id);
+      if (!r || r.cancelled) return s;
+      return {
+        ...s,
+        receipts: s.receipts.map((x) => (x.id === a.id ? { ...x, cancelled: true } : x)),
+        fabrics: r.items.reduce((fs, l) => (l.fabricId ? addQty(fs, l.fabricId, l.qty) : fs), s.fabrics),
+        sales: s.sales.filter((x) => x.id !== `receipt-${r.id}`),
+      };
+    }
     case "viewBranch":
       return { ...s, branch: a.branch };
     case "setPersonBranch":
@@ -219,6 +257,18 @@ async function runRemote(a: Action) {
     }
     case "addReturn":
       return remote.addReturn(a.ret);
+    case "addClient":
+      return remote.addClient(a.client);
+    case "editClient":
+      return remote.editClient(a.id, a.client);
+    case "deleteClient":
+      return remote.deleteClient(a.id);
+    case "addReceipt":
+      return remote.addReceipt(a.receipt);
+    case "payReceipt":
+      return remote.payReceipt(a.id, a.amount);
+    case "cancelReceipt":
+      return remote.cancelReceipt(a.id);
     case "deleteSale":
       return remote.deleteSale(a.id);
     case "setPersonBranch":
@@ -354,6 +404,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       .on("postgres_changes", { event: "*", schema: "public", table: "fabric_costs" }, later)
       .on("postgres_changes", { event: "*", schema: "public", table: "suppliers" }, later)
       .on("postgres_changes", { event: "*", schema: "public", table: "fabric_types" }, later)
+      .on("postgres_changes", { event: "*", schema: "public", table: "clients" }, later)
+      .on("postgres_changes", { event: "*", schema: "public", table: "client_receipts" }, later)
       .subscribe();
     const onFocus = () => refresh();
     window.addEventListener("focus", onFocus);

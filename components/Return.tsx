@@ -17,7 +17,7 @@ export function saleTitle(tr: Tr, x: Sale): string {
 }
 /** Stock entries made by a refund or exchange start with that word, in English. */
 export const noteText = (tr: Tr, note: string) =>
-  note.replace(/^Refund(?= · |$)/, tr("Refund")).replace(/^Exchange(?= · |$)/, tr("Exchange"));
+  note.replace(/^Refund(?= · |$)/, tr("Refund")).replace(/^Exchange(?= · |$)/, tr("Exchange")).replace(/^Receipt (\d+)(?= · |$)/, (_, n) => tr("Receipt {0}", n));
 
 type Way = "pays" | "same" | "back";
 

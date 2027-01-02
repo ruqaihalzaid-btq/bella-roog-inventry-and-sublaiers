@@ -48,6 +48,9 @@ A Next.js app (static export). Switch between **Admin** and **User 1–3** at th
 - **Backup:** on Team, the admin taps **Back up everything** once a week. It saves one .zip with all tables of
   both branches (Excel files plus `backup.json`, an exact copy) and the photos. Passwords and recovery codes are
   never in it. `supabase/restore.sql` puts back missing rows from `backup.json` without changing existing ones.
+- **Merchant clients:** on Clients (admin only), businesses that buy in bulk, with their contacts. A **bulk receipt** lists
+  the materials, quantities and agreed prices; saving it takes the fabric off the stock and adds the total to the sales.
+  Payments can come later. A receipt can be printed, or cancelled (the stock comes back and the sale is removed).
 - **Refund or exchange:** on Sales (admin) or New entry > Sale (staff). A refund takes the money off the sales total; an
   exchange counts only the price difference. Fabric that comes back is added to the stock and fabric taken instead is
   taken off: straight away for the admin, after approval for everyone else.

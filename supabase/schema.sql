@@ -197,6 +197,35 @@ alter table public.sales drop constraint if exists sales_amount_check;
 alter table public.sales add constraint sales_amount_check check (
   abs(amount) <= 1000000 and case kind when 'sale' then amount > 0 when 'refund' then amount < 0 else true end);
 
+-- Merchant clients: businesses that buy in bulk. A receipt keeps its own copy of the names and prices,
+-- so it never changes when a fabric or client does. Receipts are made only by the functions below.
+create table if not exists public.clients (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (length(btrim(name)) between 1 and 80),
+  contact text not null default '' check (length(contact) <= 80),
+  phone text not null default '' check (length(phone) <= 40),
+  email text not null default '' check (length(email) <= 120),
+  place text not null default '' check (length(place) <= 120),
+  note text not null default '' check (length(note) <= 200),
+  created_at timestamptz not null default now()
+);
+create sequence if not exists public.client_receipt_seq start 1001;
+create table if not exists public.client_receipts (
+  id uuid primary key default gen_random_uuid(),
+  number bigint not null unique default nextval('public.client_receipt_seq'),
+  branch text not null check (branch in ('kw', 'bh')),
+  client_id uuid not null references public.clients,
+  client text not null,
+  items jsonb not null check (jsonb_typeof(items) = 'array'),
+  total numeric(12, 3) not null check (total > 0),
+  paid numeric(12, 3) not null default 0 check (paid >= 0 and paid <= total),
+  note text not null default '' check (length(note) <= 200),
+  sale_id uuid references public.sales on delete set null,
+  by uuid default auth.uid() references public.profiles on delete set null,
+  at timestamptz not null default now(),
+  cancelled boolean not null default false
+);
+
 -- Role helpers -------------------------------------------------------------------
 create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = public as $$
@@ -264,6 +293,15 @@ alter table public.sales enable row level security;
 alter table public.fabric_costs enable row level security;
 alter table public.suppliers enable row level security;
 alter table public.fabric_types enable row level security;
+alter table public.clients enable row level security;
+alter table public.client_receipts enable row level security;
+
+drop policy if exists "admin only: clients" on public.clients;
+create policy "admin only: clients" on public.clients
+  for all using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "admin sees client receipts" on public.client_receipts;
+create policy "admin sees client receipts" on public.client_receipts
+  for select using (public.is_admin());
 
 drop policy if exists "see own profile or admin sees all" on public.profiles;
 create policy "see own profile or admin sees all" on public.profiles
@@ -438,6 +476,82 @@ end;
 $$;
 revoke execute on function public.record_return(text, text, numeric, text, uuid, numeric, uuid, numeric) from public, anon;
 grant execute on function public.record_return(text, text, numeric, text, uuid, numeric, uuid, numeric) to authenticated;
+
+-- A bulk receipt for a merchant client, in one step: the receipt, the stock and the sale.
+create or replace function public.record_receipt(shop text, buyer uuid, lines jsonb, paid_now numeric default 0, remark text default '') returns uuid
+language plpgsql security definer set search_path = public as $$
+declare
+  who clients; f fabrics; l jsonb; items jsonb := '[]'; q numeric; p numeric; total numeric := 0;
+  num bigint; msg text; sale uuid; made uuid;
+begin
+  if not is_admin() then raise exception 'Only the admin can make client receipts'; end if;
+  if shop is null or shop not in ('kw', 'bh') then raise exception 'That is another branch'; end if;
+  select * into who from clients where id = buyer;
+  if not found then raise exception 'Choose the client'; end if;
+  if lines is null or jsonb_typeof(lines) <> 'array' or jsonb_array_length(lines) not between 1 and 100 then raise exception 'Add at least one material'; end if;
+  num := nextval('client_receipt_seq');
+  msg := left('Receipt ' || num || ' · ' || who.name, 120);
+  for l in select * from jsonb_array_elements(lines) loop
+    q := (l ->> 'qty')::numeric;
+    p := round((l ->> 'price')::numeric, 3);
+    if not coalesce(q > 0 and q <= 1000000 and p > 0 and p <= 1000000, false) then raise exception 'Every material needs a quantity and a price'; end if;
+    if l ->> 'fabric_id' is not null then
+      select * into f from fabrics where id = (l ->> 'fabric_id')::uuid and branch = shop for update;
+      if not found then raise exception 'That fabric is not in this branch'; end if;
+      if f.qty < q then raise exception 'There is not enough of that fabric in stock'; end if;
+      update fabrics set qty = qty - q where id = f.id;
+      insert into entries (kind, fabric_id, qty, note, by, status) values ('used', f.id, q, msg, auth.uid(), 'approved');
+      items := items || jsonb_build_object('fabric_id', f.id, 'name', f.name || ' · ' || f.colour,
+        'name_ar', coalesce(nullif(f.name_ar, ''), f.name) || ' · ' || coalesce(nullif(f.colour_ar, ''), f.colour), 'qty', q, 'unit', f.unit, 'price', p);
+    else
+      if coalesce(btrim(l ->> 'name'), '') = '' then raise exception 'Choose a fabric, or type the material'; end if;
+      if coalesce(l ->> 'unit', '') not in ('m', 'yd', 'spools') then raise exception 'Unknown unit'; end if;
+      items := items || jsonb_build_object('fabric_id', null, 'name', left(btrim(l ->> 'name'), 120), 'name_ar', '', 'qty', q, 'unit', l ->> 'unit', 'price', p);
+    end if;
+    total := total + round(q * p, 3);
+  end loop;
+  if coalesce(paid_now, 0) > total then raise exception 'That is more than the total'; end if;
+  insert into sales (kind, branch, amount, note, by) values ('sale', shop, total, msg, auth.uid()) returning id into sale;
+  insert into client_receipts (number, branch, client_id, client, items, total, paid, note, sale_id, by)
+    values (num, shop, who.id, who.name, items, total, coalesce(paid_now, 0), left(btrim(coalesce(remark, '')), 200), sale, auth.uid()) returning id into made;
+  return made;
+end;
+$$;
+
+create or replace function public.pay_receipt(receipt uuid, money numeric) returns void
+language plpgsql security definer set search_path = public as $$
+declare r client_receipts;
+begin
+  if not is_admin() then raise exception 'Only the admin can make client receipts'; end if;
+  select * into r from client_receipts where id = receipt and not cancelled for update;
+  if not found then raise exception 'This receipt was cancelled'; end if;
+  if not coalesce(money > 0, false) then raise exception 'Amount must be above 0'; end if;
+  if r.paid + money > r.total then raise exception 'That is more than what is left to pay'; end if;
+  update client_receipts set paid = paid + money where id = receipt;
+end;
+$$;
+
+-- Cancelling keeps the receipt (its number is never used again), puts the fabric back and removes the sale.
+create or replace function public.cancel_receipt(receipt uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare r client_receipts; l jsonb;
+begin
+  if not is_admin() then raise exception 'Only the admin can make client receipts'; end if;
+  select * into r from client_receipts where id = receipt and not cancelled for update;
+  if not found then raise exception 'This receipt was cancelled'; end if;
+  for l in select * from jsonb_array_elements(r.items) loop
+    update fabrics set qty = qty + (l ->> 'qty')::numeric where id = (l ->> 'fabric_id')::uuid;
+    if found then
+      insert into entries (kind, fabric_id, qty, note, by, status)
+        values ('received', (l ->> 'fabric_id')::uuid, (l ->> 'qty')::numeric, left('Receipt ' || r.number || ' · ' || r.client, 120), auth.uid(), 'approved');
+    end if;
+  end loop;
+  update client_receipts set cancelled = true where id = receipt;
+  delete from sales where id = r.sale_id;
+end;
+$$;
+revoke execute on function public.record_receipt(text, uuid, jsonb, numeric, text), public.pay_receipt(uuid, numeric), public.cancel_receipt(uuid) from public, anon;
+grant execute on function public.record_receipt(text, uuid, jsonb, numeric, text), public.pay_receipt(uuid, numeric), public.cancel_receipt(uuid) to authenticated;
 
 create or replace function public.admin_entry(entry_kind text, fabric uuid, amount numeric) returns void
 language plpgsql security definer set search_path = public as $$
@@ -649,6 +763,10 @@ revoke all on public.profiles, public.fabrics, public.fabric_costs, public.suppl
 grant select, insert, update, delete on public.profiles, public.fabrics, public.fabric_costs, public.suppliers, public.entries,
   public.orders, public.fabric_requests, public.sales, public.fabric_types to authenticated;
 
+revoke all on public.clients, public.client_receipts from anon, authenticated;
+grant select, insert, update, delete on public.clients to authenticated;
+grant select on public.client_receipts to authenticated;
+
 -- Live updates so every phone sees changes straight away -----------------------------------
 do $$
 begin
@@ -661,6 +779,8 @@ begin
   begin alter publication supabase_realtime add table public.fabric_costs; exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.suppliers; exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.fabric_types; exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.clients; exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.client_receipts; exception when duplicate_object then null; end;
 end $$;
 
 -- Exhibition calendar ---------------------------------------------------------------------------

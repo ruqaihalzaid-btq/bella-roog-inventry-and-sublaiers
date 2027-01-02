@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { BRANCHES, BRANCH_IDS, checkMoney, fmtMoney, fmtWhen, type Branch, type Sale } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { Dialog, Icon } from "./ui";
-import { ReturnForm, saleTitle } from "./Return";
+import { ReturnForm, noteText, saleTitle } from "./Return";
 import { useT } from "@/lib/i18n";
 
 const startOfDay = (t: number) => new Date(new Date(t).setHours(0, 0, 0, 0)).getTime();
@@ -89,7 +89,7 @@ export default function Sales({ notify }: { notify: (m: string) => void }) {
               <b>{saleTitle(tr, x)}</b>
               <span>
                 {who(x.by)} · {tr.when(x.at, now)}
-                {x.note ? ` · ${x.note}` : ""}
+                {x.note ? ` · ${noteText(tr, x.note)}` : ""}
               </span>
             </div>
             <button

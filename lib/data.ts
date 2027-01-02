@@ -108,6 +108,22 @@ export function checkSupplier(x: SupplierFields): string {
   return "";
 }
 
+/** A merchant client: a business that buys fabric in bulk. */
+export type Client = { id: string; name: string; contact: string; phone: string; email: string; place: string; note: string };
+export type ClientFields = Omit<Client, "id">;
+export function checkClient(x: ClientFields): string {
+  if (!x.name.trim()) return "Enter the business name";
+  return checkSupplier({ ...x, leadTime: "", minOrder: "" });
+}
+/** One material on a client's receipt, as it was when the receipt was made. */
+export type ReceiptLine = { fabricId: string | null; name: string; nameAr: string; qty: number; unit: Unit; /** For one metre, yard or spool. */ price: number };
+export type ClientReceipt = {
+  id: string; number: number; branch: Branch; clientId: string; /** The client's name when it was made. */ client: string;
+  items: ReceiptLine[]; total: number; paid: number; note: string; by: string; at: number; cancelled: boolean;
+};
+export const lineTotal = (l: Pick<ReceiptLine, "qty" | "price">) => Math.round((l.qty * l.price + Number.EPSILON) * 1000) / 1000;
+export const receiptTotal = (ls: Pick<ReceiptLine, "qty" | "price">[]) => Math.round(ls.reduce((a, l) => a + lineTotal(l), 0) * 1000) / 1000;
+
 /** pending: signed up and waiting for the admin. rejected: the admin said no, or took access away. */
 /** sub: a sub-admin. Does what an input user does, and also manages their own branch. */
 export type Role = "admin" | "sub" | "input" | "pending" | "rejected";
@@ -258,6 +274,7 @@ export const PERMISSIONS: [string, boolean, boolean, boolean][] = [
   ["Set reorder levels and suppliers", true, true, false],
   ["Approve or reject entries", true, true, false],
   ["Manage suppliers, their contacts and orders", true, true, false],
+  ["Merchant clients and bulk receipts", true, false, false],
   ["Invite, approve, reject or remove users", true, false, false],
   ["Set a new password for someone", true, true, false],
   ["Back up everything", true, true, false],

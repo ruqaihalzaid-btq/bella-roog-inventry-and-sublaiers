@@ -11,17 +11,18 @@ import Team from "./Team";
 import Entry from "./Entry";
 import Sales from "./Sales";
 import Calendar, { Reminder } from "./Calendar";
+import Clients from "./Clients";
 import { BRANCHES, BRANCH_IDS } from "@/lib/data";
 import { RecoveryButton, RecoveryNotice } from "./Recovery";
 import { Loading, Login, Waiting } from "./Login";
 
-const VIEWS = ["entry", "inventory", "sales", "suppliers", "orders", "calendar", "team"] as const;
+const VIEWS = ["entry", "inventory", "sales", "clients", "suppliers", "orders", "calendar", "team"] as const;
 type View = (typeof VIEWS)[number];
 /** A sub-admin records entries like an input user, and manages their own branch. */
-const ADMIN_VIEWS: View[] = ["inventory", "sales", "suppliers", "orders", "calendar", "team"];
+const ADMIN_VIEWS: View[] = ["inventory", "sales", "clients", "suppliers", "orders", "calendar", "team"];
 const SUB_VIEWS: View[] = ["entry", "inventory", "suppliers", "orders", "calendar", "team"];
 const INPUT_VIEWS: View[] = ["entry", "calendar"];
-const LABELS: Record<View, string> = { entry: "New entry", inventory: "Inventory", sales: "Sales", suppliers: "Suppliers", orders: "Orders", calendar: "Calendar", team: "Team" };
+const LABELS: Record<View, string> = { entry: "New entry", inventory: "Inventory", sales: "Sales", clients: "Clients", suppliers: "Suppliers", orders: "Orders", calendar: "Calendar", team: "Team" };
 
 function readHash(): View | "" {
   const h = typeof window === "undefined" ? "" : window.location.hash.slice(1);
@@ -172,6 +173,8 @@ function Shell() {
           <Inventory notify={notify} full={isAdmin} />
         ) : view === "sales" ? (
           <Sales notify={notify} />
+        ) : view === "clients" ? (
+          <Clients notify={notify} />
         ) : view === "suppliers" ? (
           <Suppliers notify={notify} full={isAdmin} />
         ) : view === "orders" ? (

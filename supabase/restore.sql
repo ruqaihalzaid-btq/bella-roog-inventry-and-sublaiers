@@ -25,6 +25,12 @@ begin
   insert into public.exhibitions select * from jsonb_populate_recordset(null::public.exhibitions, t -> 'exhibitions') on conflict do nothing;
   insert into public.exhibition_tasks select k.* from jsonb_populate_recordset(null::public.exhibition_tasks, t -> 'exhibition_tasks') k
     where exists (select 1 from public.exhibitions x where x.id = k.exhibition_id) and (k."by" is null or exists (select 1 from public.profiles p where p.id = k."by")) on conflict do nothing;
+  insert into public.clients select * from jsonb_populate_recordset(null::public.clients, t -> 'clients') on conflict do nothing;
+  insert into public.client_receipts select r.* from jsonb_populate_recordset(null::public.client_receipts, t -> 'client_receipts') r
+    where (r."by" is null or exists (select 1 from public.profiles p where p.id = r."by"))
+      and (r.sale_id is null or exists (select 1 from public.sales s where s.id = r.sale_id)) on conflict do nothing;
+  perform setval('public.client_receipt_seq', greatest(
+    (select last_value from public.client_receipt_seq), (select coalesce(max(number), 1000) from public.client_receipts)));
   -- New fabrics must not be given a barcode that a restored fabric already has.
   perform setval('public.fabric_barcode_seq', greatest(
     (select last_value from public.fabric_barcode_seq),

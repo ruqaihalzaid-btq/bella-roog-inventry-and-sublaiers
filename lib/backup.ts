@@ -1,7 +1,7 @@
 import { toCsv } from "./csv.ts";
 
 /** Every table in a backup, in the order they must be put back. Passwords and recovery codes are never included. */
-export const TABLES = ["profiles", "suppliers", "fabric_types", "fabrics", "fabric_costs", "entries", "orders", "fabric_requests", "sales", "exhibitions", "exhibition_tasks"] as const;
+export const TABLES = ["profiles", "suppliers", "fabric_types", "fabrics", "fabric_costs", "entries", "orders", "fabric_requests", "sales", "clients", "client_receipts", "exhibitions", "exhibition_tasks"] as const;
 export type Table = (typeof TABLES)[number];
 type Row = Record<string, unknown>;
 export type Tables = Record<Table, Row[]>;
@@ -47,6 +47,14 @@ export function backupFiles(t: Tables, at: Date, branch = ""): File[] {
     text("sales.csv", toCsv([
       ["date", "branch", "sale_refund_or_exchange", "currency", "amount", "note", "recorded_by"],
       ...t.sales.map((x) => [s(x.at), place(x.branch), s(x.kind) || "sale", cur(x.branch), s(x.amount), s(x.note), people.get(x.by) ?? ""]),
+    ])),
+    text("clients.csv", toCsv([
+      ["id", "client", "contact_person", "phone", "email", "address", "note"],
+      ...t.clients.map((x) => [s(x.id), s(x.name), s(x.contact), s(x.phone), s(x.email), s(x.place), s(x.note)]),
+    ])),
+    text("client_receipts.csv", toCsv([
+      ["receipt", "date", "branch", "client", "material", "quantity", "unit", "currency", "price", "receipt_total", "receipt_paid", "cancelled"],
+      ...t.client_receipts.flatMap((x) => (x.items as Row[]).map((l) => [s(x.number), s(x.at), place(x.branch), s(x.client), s(l.name), s(l.qty), s(l.unit), cur(x.branch), s(l.price), s(x.total), s(x.paid), x.cancelled ? "yes" : ""])),
     ])),
     text("entries.csv", toCsv([
       ["date", "used_or_received", "fabric", "amount", "unit", "note", "recorded_by", "status"],

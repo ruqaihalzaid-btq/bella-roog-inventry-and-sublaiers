@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { AR } from "../lib/ar.ts";
 
-const PAGES = ["App", "Inventory", "Calendar", "Sales", "Suppliers", "Orders", "Team", "Backup", "Types", "FabricPhoto", "Barcode", "Receipt", "Return", "Login", "Recovery", "ui"];
+const PAGES = ["App", "Inventory", "Calendar", "Sales", "Suppliers", "Orders", "Team", "Backup", "Types", "FabricPhoto", "Barcode", "Receipt", "Return", "Clients", "Login", "Recovery", "ui"];
 const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const strings = (t) => [...t.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse(`"${m[1]}"`));
 

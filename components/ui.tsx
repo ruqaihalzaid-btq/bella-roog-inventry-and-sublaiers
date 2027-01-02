@@ -18,6 +18,7 @@ const paths: Record<string, ReactNode> = {
   pen: <path d="M4 20h4L19 9l-4-4L4 16v4z" />,
   tag: (<><path d="M3 12.5V4h8.5L21 13.5 13.5 21 3 12.5z" /><circle cx="7.6" cy="8" r="1.4" /></>),
   sales: (<><ellipse cx="12" cy="6" rx="7" ry="2.8" /><path d="M5 6v6c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6" /><path d="M5 12v6c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-6" /></>),
+  clients: (<><path d="M4 20V9l8-5 8 5v11" /><path d="M9 20v-6h6v6M4 20h16" /></>),
   swap: (<><path d="M4 8h13M13 4l4 4-4 4" /><path d="M20 16H7M11 12l-4 4 4 4" /></>),
   trash: (<><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></>),
   barcode: (<><path d="M4 5v14M7 5v14M10 5v14M14 5v14M16 5v14M20 5v14" /></>),

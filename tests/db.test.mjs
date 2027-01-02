@@ -427,6 +427,58 @@ test("refunds and exchanges change the money and the stock together", async () =
   await as("admin", "delete from fabrics where name = 'Return'");
 });
 
+test("a merchant client's bulk receipt changes the stock and the sales in one step", async () => {
+  await as("admin", "insert into clients (name, phone) values ('Dar Al Hareer', '+965 5000 1111')");
+  const [c] = await rows("admin", "select id from clients");
+  const add = "insert into fabrics (branch, name, colour, type, qty) values ($1, 'Bulk', $2, 'Silk', $3)";
+  await as("admin", add, ["kw", "Bulk one", 100]); await as("admin", add, ["bh", "Bulk two", 100]);
+  const [one, two] = [await fabric("Bulk one"), await fabric("Bulk two")];
+  const make = (who, lines, paid = 0, shop = "kw", client = c.id) => as(who, "select record_receipt($1, $2, $3::jsonb, $4, 'Thanks') as id", [shop, client, JSON.stringify(lines), paid]);
+  const line = (f, qty, price) => ({ fabric_id: f.id, qty, price });
+  const qty = async () => Number((await fabric("Bulk one")).qty);
+
+  const id = (await make("admin", [line(one, 60, 4.25), { name: "Buttons", unit: "spools", qty: 3, price: 1.5 }], 100)).rows[0].id;
+  const get = async (x) => (await rows("admin", "select number::int, client, total::text, paid::text, cancelled, jsonb_array_length(items) as n from client_receipts where id = $1", [x]))[0];
+  assert.deepEqual(await get(id), { number: 1001, client: "Dar Al Hareer", total: "259.500", paid: "100.000", cancelled: false, n: 2 });
+  assert.equal(await qty(), 40);
+  assert.equal((await rows(null, "select amount::text from sales where note = 'Receipt 1001 · Dar Al Hareer'"))[0].amount, "259.500");
+
+  // Anything wrong leaves everything as it was.
+  for (const [lines, paid, re, shop] of [
+    [[line(one, 30, 4), line(one, 30, 4)], 0, /not enough/], [[line(two, 1, 4)], 0, /not in this branch/], [[line(one, 1, 0)], 0, /quantity and a price/],
+    [[line(one, 1, 4)], 5, /more than the total/], [[], 0, /at least one/], [[{ unit: "m", qty: 1, price: 1 }], 0, /type the material/],
+  ]) await assert.rejects(() => make("admin", lines, paid, shop), re);
+  assert.equal(await qty(), 40);
+  assert.equal((await rows(null, "select count(*)::int as n from client_receipts"))[0].n, 1);
+
+  // Payments, up to what is left.
+  await as("admin", "select pay_receipt($1, 59.5)", [id]);
+  await fails("admin", "select pay_receipt($1, 100.001)", [id], /left to pay/);
+  assert.equal((await get(id)).paid, "159.500");
+
+  // Cancelling puts the fabric back and removes the sale, once.
+  const second = (await make("admin", [line(one, 10, 4)])).rows[0].id;
+  assert.equal(await qty(), 30);
+  await as("admin", "select cancel_receipt($1)", [second]);
+  assert.equal(await qty(), 40);
+  assert.equal((await rows(null, "select count(*)::int as n from sales where note like 'Receipt%'"))[0].n, 1);
+  await fails("admin", "select cancel_receipt($1)", [second], /cancelled/);
+  await fails("admin", "delete from clients", [], /foreign key/);
+
+  // Nobody but the admin, and nobody around the rules.
+  for (const who of ["u1", "stranger"]) {
+    assert.equal((await rows(who, "select * from clients")).length, 0);
+    assert.equal((await rows(who, "select * from client_receipts")).length, 0);
+    await assert.rejects(() => make(who, [line(one, 1, 1)]), /Only the admin/);
+    await fails(who, "select pay_receipt($1, 1)", [id], /Only the admin/);
+    await fails(who, "select cancel_receipt($1)", [id], /Only the admin/);
+    await fails(who, "insert into clients (name) values ('Mine')", [], /row-level security/);
+  }
+  await fails("anon", "select * from clients", [], /permission denied/);
+  await assert.rejects(() => make("anon", [line(one, 1, 1)]), /permission denied/);
+  await fails("admin", "update client_receipts set total = 1", [], /permission denied/);
+});
+
 test("only the admin sees and changes suppliers and their contacts", async () => {
   assert.equal((await rows("admin", "select * from suppliers")).length, 4, "running the schema twice adds them once");
   await as("admin", "insert into suppliers (name, contact, phone, email) values ('Al Noor', 'Sara', '+965 5000 1234', 'info@alnoor.example')");
@@ -556,12 +608,12 @@ test("a backup puts back everything that was deleted, and changes nothing else",
   await as("admin", "insert into orders (fabric_id, qty) values ($1, 15)", [(await fabric("Ruby")).id]);
   await as("admin", "insert into fabric_costs (fabric_id, cost) values ($1, 4.125) on conflict (fabric_id) do update set cost = 4.125", [(await fabric("Ruby")).id]);
   const before = await snapshot();
-  for (const t of ["fabrics", "suppliers", "sales", "entries", "orders", "fabric_costs"]) assert.ok(before[t].length, `${t} has something to lose`);
+  for (const t of ["fabrics", "suppliers", "sales", "clients", "client_receipts", "entries", "orders", "fabric_costs"]) assert.ok(before[t].length, `${t} has something to lose`);
   const sql = readFileSync(new URL("../supabase/restore.sql", import.meta.url), "utf8")
     .replace("PASTE_BACKUP_JSON_HERE$backup$", () => JSON.stringify({ tables: { ...before, sales: before.sales.map(({ kind, ...old }) => old) } }) + "$backup$");
 
   // Backups made before refunds existed don't say what kind a sale is.
-  await db.exec("delete from sales; delete from fabrics; delete from suppliers; delete from fabric_types;");
+  await db.exec("delete from client_receipts; delete from clients; delete from sales; delete from fabrics; delete from suppliers; delete from fabric_types;");
   await db.exec("select setval('fabric_barcode_seq', 1)");
   await db.exec(sql);
   assert.deepEqual(await snapshot(), before, "everything is back, barcodes included");
